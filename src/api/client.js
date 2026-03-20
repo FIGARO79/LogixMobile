@@ -11,7 +11,7 @@ const client = axios.create({
         'Content-Type': 'application/json',
     },
     withCredentials: true,
-    timeout: 10000, // 10 segundos de timeout
+    timeout: 15000, // 15 segundos de timeout
 });
 
 // Configurar Reintentos Automáticos
@@ -24,7 +24,8 @@ axiosRetry(client, {
     retryCondition: (error) => {
         // Reintentar solo si es error de red o error 5xx del servidor
         return axiosRetry.isNetworkOrIdempotentRequestError(error) || 
-               (error.response && error.response.status >= 500);
+               (error.response && error.response.status >= 500) ||
+               error.code === 'ECONNABORTED'; // Incluir reintento por timeout
     },
 });
 
@@ -46,7 +47,13 @@ client.interceptors.response.use(
     },
     (error) => {
         if (!error.response) {
-            console.error('[Network Error] Verifica tu conexión a internet.');
+            if (error.code === 'ECONNABORTED') {
+                console.error('[Network Error] Tiempo de espera agotado (Timeout).');
+            } else {
+                console.error(`[Network Error] Sin respuesta del servidor: ${error.message}`);
+            }
+        } else {
+            console.error(`[API Error] ${error.response.status}: ${JSON.stringify(error.response.data)}`);
         }
         return Promise.reject(error);
     }

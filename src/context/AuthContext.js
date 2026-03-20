@@ -91,7 +91,9 @@ export const AuthProvider = ({ children }) => {
             setIsLoading(false);
             let msg = 'Error de conexión con el servidor';
 
-            if (error.response) {
+            if (error.code === 'ECONNABORTED') {
+                msg = 'La conexión está tardando demasiado. Verifica tu señal o reintenta.';
+            } else if (error.response) {
                 if (error.response.status === 429) {
                     msg = 'Demasiados intentos. Por favor, espera un minuto antes de reintentar.';
                 } else if (error.response.status === 401) {
@@ -101,6 +103,8 @@ export const AuthProvider = ({ children }) => {
                 } else {
                     msg = error.response.data?.error || error.response.data?.detail || 'Error en el servidor';
                 }
+            } else if (error.message.includes('Network Error')) {
+                msg = 'No se pudo contactar con el servidor. Revisa tu conexión a internet o el estado del servidor.';
             }
 
             await logAudit(username || 'unknown', 'LOGIN_FAILED', { error: msg });
