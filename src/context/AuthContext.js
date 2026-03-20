@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import client from '../api/client';
 import ReactNativeBiometrics from 'react-native-biometrics';
 import { logAudit } from '../utils/auditLogger';
-import { startSyncListener } from '../utils/syncManager';
 
 export const AuthContext = createContext();
 
@@ -30,7 +29,6 @@ export const AuthProvider = ({ children }) => {
 
     useEffect(() => {
         checkBiometrics();
-        startSyncListener();
     }, []);
 
     const checkBiometrics = async () => {

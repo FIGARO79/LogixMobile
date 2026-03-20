@@ -6,9 +6,6 @@ const QUEUE_KEY = 'offline_sync_queue';
 
 /**
  * Añade una petición a la cola de sincronización offline.
- * @param {string} url URL de la petición.
- * @param {string} method Método HTTP (POST, PUT, DELETE).
- * @param {object} data Cuerpo de la petición.
  */
 export const queueRequest = async (url, method, data) => {
     try {
@@ -24,9 +21,23 @@ export const queueRequest = async (url, method, data) => {
         };
         
         await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify([...queue, newRequest]));
-        console.log(`[Offline Queue] Petición añadida: ${method} ${url}`);
+        console.log(`[Offline Queue] Petición añadida: ${method.toUpperCase()} ${url}`);
     } catch (e) {
         console.error('Error al encolar petición offline:', e);
+    }
+};
+
+/**
+ * Obtiene el número de peticiones pendientes en la cola.
+ */
+export const getQueueSize = async () => {
+    try {
+        const queueStr = await AsyncStorage.getItem(QUEUE_KEY);
+        if (!queueStr) return 0;
+        const queue = JSON.parse(queueStr);
+        return queue.length;
+    } catch (e) {
+        return 0;
     }
 };
 
@@ -53,11 +64,23 @@ export const processQueue = async () => {
                 await client({
                     url: request.url,
                     method: request.method,
-                    data: request.data
+                    data: request.data,
+                    // Si el dato es un FormData (común en este proyecto), axios lo maneja.
+                    headers: request.data instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {}
                 });
-                console.log(`[Offline Sync] Éxito: ${request.method} ${request.url}`);
+                console.log(`[Offline Sync] Éxito: ${request.method.toUpperCase()} ${request.url}`);
             } catch (error) {
-                console.error(`[Offline Sync] Error en ${request.method} ${request.url}, manteniendo en cola.`);
+                // Si el servidor responde con un error de cliente (4xx), la petición probablemente es inválida
+                // No debemos reintentarla eternamente. Solo reintentamos si no hay respuesta o es error 5xx.
+                if (error.response && error.response.status >= 400 && error.response.status < 500) {
+                    console.error(`[Offline Sync] Error crítico (4xx) en ${request.url}. Descartando petición.`);
+                    continue; // No la añadimos a remainingQueue
+                }
+
+                if (error.response && error.response.status >= 500) {
+                    console.error(`[Offline Sync] Error del servidor (500) en ${request.url}:`, error.response.data);
+                }
+                console.error(`[Offline Sync] Error temporal en ${request.url}, manteniendo en cola.`);
                 remainingQueue.push(request);
             }
         }

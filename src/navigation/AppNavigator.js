@@ -8,6 +8,7 @@ import StockScreen from '../screens/StockScreen';
 import CountsScreen from '../screens/CountsScreen';
 import PickingScreen from '../screens/PickingScreen';
 import InboundScreen from '../screens/InboundScreen';
+import SyncStatusHeader from '../components/SyncStatusHeader';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 
 const Stack = createNativeStackNavigator();
@@ -25,17 +26,28 @@ const AppNavigator = () => {
 
     return (
         <NavigationContainer>
-            <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Navigator 
+                screenOptions={{ 
+                    headerShown: userInfo ? true : false,
+                    headerRight: () => userInfo ? <SyncStatusHeader /> : null,
+                    headerTitleStyle: { fontWeight: 'bold' },
+                    headerTintColor: '#0070d2',
+                }}
+            >
                 {userInfo ? (
                     <>
-                        <Stack.Screen name="Dashboard" component={DashboardScreen} />
-                        <Stack.Screen name="Stock" component={StockScreen} />
-                        <Stack.Screen name="Counts" component={CountsScreen} />
-                        <Stack.Screen name="Picking" component={PickingScreen} />
-                        <Stack.Screen name="Inbound" component={InboundScreen} />
+                        <Stack.Screen 
+                            name="Dashboard" 
+                            component={DashboardScreen} 
+                            options={{ title: 'LogixMobile' }}
+                        />
+                        <Stack.Screen name="Stock" component={StockScreen} options={{ title: 'Inventario' }} />
+                        <Stack.Screen name="Counts" component={CountsScreen} options={{ title: 'Conteos' }} />
+                        <Stack.Screen name="Picking" component={PickingScreen} options={{ title: 'Picking' }} />
+                        <Stack.Screen name="Inbound" component={InboundScreen} options={{ title: 'Entradas' }} />
                     </>
                 ) : (
-                    <Stack.Screen name="Login" component={LoginScreen} />
+                    <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
                 )}
             </Stack.Navigator>
         </NavigationContainer>

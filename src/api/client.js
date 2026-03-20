@@ -1,5 +1,7 @@
 import axios from 'axios';
 import axiosRetry from 'axios-retry';
+import { queueRequest } from '../utils/syncManager';
+import eventEmitter, { EVENTS } from '../utils/events';
 
 // Backend VPS Address
 const API_URL = 'https://logixapp.dev';
@@ -45,13 +47,33 @@ client.interceptors.response.use(
     (response) => {
         return response;
     },
-    (error) => {
+    async (error) => {
+        const { config } = error;
+        
         if (!error.response) {
+            // Error de red (sin respuesta del servidor)
             if (error.code === 'ECONNABORTED') {
                 console.error('[Network Error] Tiempo de espera agotado (Timeout).');
             } else {
                 console.error(`[Network Error] Sin respuesta del servidor: ${error.message}`);
             }
+
+            // --- Lógica de Sincronización Offline Automática ---
+            // Solo encolamos si:
+            // 1. Es un error de red puro (no hay respuesta).
+            // 2. El método NO es GET (no encolamos consultas de datos).
+            // 3. NO es una petición de login o logout (seguridad/sesión).
+            const isSafeToQueue = config && 
+                                config.method !== 'get' && 
+                                !config.url.includes('/api/login') && 
+                                !config.url.includes('/api/logout');
+
+            if (isSafeToQueue) {
+                console.log(`[Offline Sync] Encolando petición fallida: ${config.method.toUpperCase()} ${config.url}`);
+                await queueRequest(config.url, config.method, config.data);
+                eventEmitter.emit(EVENTS.SYNC_NEEDED);
+            }
+            // ---------------------------------------------------
         } else {
             console.error(`[API Error] ${error.response.status}: ${JSON.stringify(error.response.data)}`);
         }
