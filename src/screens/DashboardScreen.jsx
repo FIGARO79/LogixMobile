@@ -29,17 +29,7 @@ const DashboardScreen = ({ navigation }) => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <View>
-                    <Text style={styles.welcomeLabel}>Bienvenido,</Text>
-                    <Text style={styles.welcomeName}>{userInfo?.username || 'Usuario'}</Text>
-                </View>
-                <TouchableOpacity onPress={logout} style={styles.logoutButton}>
-                    <Text style={styles.logoutText}>Salir</Text>
-                </TouchableOpacity>
-            </View>
-
+        <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <ScrollView contentContainerStyle={styles.grid}>
                 {availableModules.length > 0 ? (
                     availableModules.map((module) => (

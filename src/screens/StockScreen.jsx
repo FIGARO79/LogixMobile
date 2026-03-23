@@ -104,18 +104,11 @@ const StockScreen = ({ navigation }) => {
     const hasStock = parseInt(itemData?.physicalQty || 0) > 0;
 
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={styles.flex}
             >
-                {/* Header */}
-                <View style={styles.header}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Text style={styles.backText}>← Regresar</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.title}>Consulta de Stock</Text>
-                </View>
 
                 <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
                     {/* Search Card */}

@@ -235,14 +235,8 @@ const CountsScreen = ({ navigation }) => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-                <View style={styles.header}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Text style={styles.backText}>← Regresar</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.title}>Conteos Cíclicos</Text>
-                </View>
 
                 <View style={styles.controlsCard}>
                     <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>

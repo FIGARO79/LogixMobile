@@ -41,12 +41,13 @@ const PickingScreen = ({ navigation }) => {
 
     // Active Audit State
     const [auditActive, setAuditActive] = useState(false);
+    const [customerCode, setCustomerCode] = useState('');
     const [customerName, setCustomerName] = useState('');
     const [orderItems, setOrderItems] = useState([]);
 
     // Package Management State
     const [currentPackage, setCurrentPackage] = useState(1);
-    const [packageAssignments, setPackageAssignments] = useState({}); // { itemCode: { packageNum: qty } }
+    const [packageAssignments, setPackageAssignments] = useState({}); // { "itemCode:orderLine": { packageNum: qty } }
 
     // Scanning & Modals
     const [auditScannerOpen, setAuditScannerOpen] = useState(false);
@@ -69,10 +70,36 @@ const PickingScreen = ({ navigation }) => {
         loadRecentOrders();
     }, []);
 
+    // Manage navigation header for active audit
+    useEffect(() => {
+        if (auditActive) {
+            navigation.setOptions({
+                headerRight: () => (
+                    <TouchableOpacity onPress={handleReset} style={{ marginRight: 10 }}>
+                        <Text style={{ color: '#dc2626', fontWeight: 'bold' }}>Cerrar</Text>
+                    </TouchableOpacity>
+                ),
+            });
+        } else {
+            // Restore default header Right (handled by AppNavigator usually, but we can clear it)
+            navigation.setOptions({
+                headerRight: undefined,
+            });
+        }
+    }, [auditActive, navigation]);
+
     const loadRecentOrders = async () => {
         try {
             const res = await client.get('/api/picking/tracking');
-            setRecentOrders(res.data);
+            const data = res.data || [];
+            // Filter out orders with no valid order number or specifically 'None'
+            const filtered = data.filter(o => 
+                o.order_number && 
+                o.order_number !== 'None' && 
+                o.order_number !== 'null' && 
+                String(o.order_number).trim() !== ''
+            );
+            setRecentOrders(filtered);
         } catch (e) {
             console.error('Error loading recent orders:', e);
         }
@@ -111,6 +138,7 @@ const PickingScreen = ({ navigation }) => {
 
             if (data && data.length > 0) {
                 setCustomerName(data[0]['Customer Name'] || '');
+                setCustomerCode(data[0]['Customer Code'] || '');
                 const items = data.map(row => ({
                     code: row['Item Code'],
                     description: row['Item Description'],
@@ -142,6 +170,7 @@ const PickingScreen = ({ navigation }) => {
         setOrderNumber('');
         setDespatchNumber('');
         setCustomerName('');
+        setCustomerCode('');
         setPackagesCount('');
         loadRecentOrders();
     };
@@ -198,79 +227,87 @@ const PickingScreen = ({ navigation }) => {
      * El excedente (sobre qty_req total) se acumula en la primera línea.
      */
     const updateItemQuantity = (itemCode, qtyToAdd) => {
-        setOrderItems(prev => {
-            if (qtyToAdd === 0) return prev;
+        if (qtyToAdd === 0) return;
 
-            const updated = prev.map(i => ({ ...i }));
-            const lineIndices = updated.reduce((acc, item, idx) => {
-                if (item.code === itemCode) acc.push(idx);
-                return acc;
-            }, []);
+        let remaining = qtyToAdd;
+        const lineIndices = orderItems.reduce((acc, item, idx) => {
+            if (item.code === itemCode) acc.push(idx);
+            return acc;
+        }, []);
 
-            if (lineIndices.length === 0) return prev;
+        if (lineIndices.length === 0) return;
 
-            let remaining = qtyToAdd;
+        const updatedItems = orderItems.map(i => ({ ...i }));
+        const assignmentsToUpdate = [];
 
+        if (remaining > 0) {
+            // Distribuir de la primera a la última línea
+            for (const idx of lineIndices) {
+                if (remaining <= 0) break;
+                const line = updatedItems[idx];
+                const space = line.qty_req - line.qty_scan;
+                if (space > 0) {
+                    const toAdd = Math.min(space, remaining);
+                    line.qty_scan += toAdd;
+                    remaining -= toAdd;
+                    assignmentsToUpdate.push({ key: `${line.code}:${line.order_line}`, qty: toAdd });
+                }
+            }
+            // Exceso en la primera línea
             if (remaining > 0) {
-                // Distribuir de la primera a la última línea
-                for (const idx of lineIndices) {
-                    if (remaining <= 0) break;
-                    const line = updated[idx];
-                    const space = line.qty_req - line.qty_scan;
-                    if (space > 0) {
-                        const toAdd = Math.min(space, remaining);
-                        line.qty_scan += toAdd;
-                        remaining -= toAdd;
-                    }
-                }
-                // Si todavía queda remanente (exceso sobre el total requerido),
-                // acumularlo en la primera línea
-                if (remaining > 0) {
-                    updated[lineIndices[0]].qty_scan += remaining;
-                }
-            } else {
-                // Fase 1: remover exceso (qty_scan > qty_req) primero, de primera a última línea.
-                // Esto evita descuadrar líneas que ya estaban bien cuando se corrige un exceso.
-                let toRemove = Math.abs(remaining);
-                for (const idx of lineIndices) {
-                    if (toRemove <= 0) break;
-                    const line = updated[idx];
-                    const excess = Math.max(0, line.qty_scan - line.qty_req);
-                    if (excess > 0) {
-                        const canRemove = Math.min(excess, toRemove);
-                        line.qty_scan -= canRemove;
-                        toRemove -= canRemove;
-                    }
-                }
-                // Fase 2: si aún falta restar (reducción mayor al exceso), quitar de la última línea hacia la primera.
-                for (const idx of [...lineIndices].reverse()) {
-                    if (toRemove <= 0) break;
-                    const line = updated[idx];
-                    const canRemove = Math.min(line.qty_scan, toRemove);
+                const line = updatedItems[lineIndices[0]];
+                line.qty_scan += remaining;
+                assignmentsToUpdate.push({ key: `${line.code}:${line.order_line}`, qty: remaining });
+            }
+        } else {
+            // Fase 1: remover exceso
+            let toRemove = Math.abs(remaining);
+            for (const idx of lineIndices) {
+                if (toRemove <= 0) break;
+                const line = updatedItems[idx];
+                const excess = Math.max(0, line.qty_scan - line.qty_req);
+                if (excess > 0) {
+                    const canRemove = Math.min(excess, toRemove);
                     line.qty_scan -= canRemove;
                     toRemove -= canRemove;
+                    assignmentsToUpdate.push({ key: `${line.code}:${line.order_line}`, qty: -canRemove });
                 }
             }
-
-            // Recalcular difference en todas las líneas del ítem
-            for (const idx of lineIndices) {
-                updated[idx].difference = updated[idx].qty_scan - updated[idx].qty_req;
+            // Fase 2: quitar desde el final
+            for (const idx of [...lineIndices].reverse()) {
+                if (toRemove <= 0) break;
+                const line = updatedItems[idx];
+                const canRemove = Math.min(line.qty_scan, toRemove);
+                line.qty_scan -= canRemove;
+                toRemove -= canRemove;
+                assignmentsToUpdate.push({ key: `${line.code}:${line.order_line}`, qty: -canRemove });
             }
+        }
 
-            return updated;
-        });
+        // Recalcular diferencia para las líneas modificadas
+        for (const idx of lineIndices) {
+            updatedItems[idx].difference = updatedItems[idx].qty_scan - updatedItems[idx].qty_req;
+        }
 
-        // Actualizar asignaciones de bulto
+        // Aplicar actualizaciones de estado
+        setOrderItems(updatedItems);
+
         setPackageAssignments(prev => {
             const newAssignments = { ...prev };
-            if (!newAssignments[itemCode]) {
-                newAssignments[itemCode] = {};
-            }
-            const pkgKey = currentPackage.toString();
-            const current = newAssignments[itemCode][pkgKey] || 0;
-            const newVal = current + qtyToAdd;
-            // Nunca dejar valor negativo en el bulto
-            newAssignments[itemCode][pkgKey] = Math.max(0, newVal);
+            const pkgNum = currentPackage;
+            
+            assignmentsToUpdate.forEach(({ key, qty }) => {
+                if (!newAssignments[key]) newAssignments[key] = {};
+                const currentVal = newAssignments[key][pkgNum] || 0;
+                newAssignments[key][pkgNum] = Math.max(0, currentVal + qty);
+                // Limpiar si queda en 0
+                if (newAssignments[key][pkgNum] === 0) {
+                    delete newAssignments[key][pkgNum];
+                }
+                if (Object.keys(newAssignments[key]).length === 0) {
+                    delete newAssignments[key];
+                }
+            });
             return newAssignments;
         });
     };
@@ -333,6 +370,7 @@ const PickingScreen = ({ navigation }) => {
                 order_number: orderNumber,
                 despatch_number: despatchNumber,
                 customer_name: customerName,
+                customer_code: customerCode,
                 status: orderItems.some(i => i.qty_scan !== i.qty_req) ? 'Con Diferencia' : 'Completo',
                 items: orderItems.map(i => ({
                     code: i.code,
@@ -379,10 +417,16 @@ const PickingScreen = ({ navigation }) => {
     const getItemsInCurrentPackage = () => {
         const pkgKey = currentPackage.toString();
         const list = [];
-        Object.entries(packageAssignments).forEach(([code, pkgs]) => {
+        Object.entries(packageAssignments).forEach(([compositeKey, pkgs]) => {
             if (pkgs[pkgKey] > 0) {
-                const item = orderItems.find(i => i.code === code);
-                list.push({ code, qty: pkgs[pkgKey], description: item?.description });
+                const [code, orderLine] = compositeKey.split(':');
+                const item = orderItems.find(i => i.code === code && String(i.order_line) === orderLine);
+                list.push({ 
+                    code, 
+                    order_line: orderLine, 
+                    qty: pkgs[pkgKey], 
+                    description: item?.description 
+                });
             }
         });
         return list;
@@ -415,11 +459,11 @@ const PickingScreen = ({ navigation }) => {
                     <Text style={styles.qtyLabel}>Auditado</Text>
                     <Text style={[styles.qtyValue, styles.qtyScanned]}>{item.qty_scan}</Text>
                 </View>
-                {packageAssignments[item.code] && (
+                {packageAssignments[`${item.code}:${item.order_line}`] && (
                     <View style={styles.itemPackageInfo}>
                         <Icon name="package-variant" size={14} color="#666" />
                         <Text style={styles.itemPackageText}>
-                            {Object.entries(packageAssignments[item.code]).map(([p, q]) => `B${p}: ${q}`).join(' | ')}
+                            {Object.entries(packageAssignments[`${item.code}:${item.order_line}`]).map(([p, q]) => `B${p}: ${q}`).join(' | ')}
                         </Text>
                     </View>
                 )}
@@ -427,27 +471,32 @@ const PickingScreen = ({ navigation }) => {
         </View>
     );
 
+    const formatValue = (val, fallback = '') => {
+        if (!val || val === 'None' || val === 'null') return fallback;
+        return val;
+    };
+
     const renderRecentOrder = ({ item }) => (
         <TouchableOpacity
             style={[styles.recentCard, item.is_audited && styles.recentCardAudited]}
             onPress={() => {
-                setOrderNumber(item.order_number);
-                setDespatchNumber(item.despatch_number);
+                setOrderNumber(formatValue(item.order_number));
+                setDespatchNumber(formatValue(item.despatch_number, '00'));
             }}
         >
             <View style={styles.recentHeader}>
                 <Text style={[styles.recentOrderNum, item.is_audited && styles.recentOrderNumAudited]}>
-                    {item.order_number}
+                    {formatValue(item.order_number, 'S/N')}
                 </Text>
                 <View style={styles.recentDespatch}>
-                    <Text style={styles.recentDespatchText}>{item.despatch_number}</Text>
+                    <Text style={styles.recentDespatchText}>{formatValue(item.despatch_number, '00')}</Text>
                 </View>
                 <View style={[styles.recentLinesBadge, item.is_audited && styles.recentLinesBadgeAudited]}>
                     <Text style={styles.recentLinesText}>{item.total_lines} líneas</Text>
                 </View>
             </View>
-            <Text style={styles.recentCustomer} numberOfLines={1}>{item.customer_name}</Text>
-            <Text style={styles.recentDate}>{item.print_date}</Text>
+            <Text style={styles.recentCustomer} numberOfLines={1}>{formatValue(item.customer_name, 'Sin cliente')}</Text>
+            <Text style={styles.recentDate}>{formatValue(item.print_date)}</Text>
         </TouchableOpacity>
     );
 
@@ -455,21 +504,11 @@ const PickingScreen = ({ navigation }) => {
     if (auditActive) {
         const pkgItems = getItemsInCurrentPackage();
         return (
-            <SafeAreaView style={styles.container}>
+            <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                     style={styles.flex}
                 >
-                    {/* Header */}
-                    <View style={styles.auditHeader}>
-                        <View style={styles.auditInfo}>
-                            <Text style={styles.auditTitle}>Auditoría: {orderNumber}</Text>
-                            <Text style={styles.auditCustomer} numberOfLines={1}>{customerName}</Text>
-                        </View>
-                        <TouchableOpacity onPress={handleReset} style={styles.cancelButton}>
-                            <Text style={styles.cancelButtonText}>Cerrar</Text>
-                        </TouchableOpacity>
-                    </View>
 
                     {/* Package Selector Bar */}
                     <View style={styles.packageBar}>
@@ -722,17 +761,11 @@ const PickingScreen = ({ navigation }) => {
 
     // Load Order View (Form unchanged)
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={styles.flex}
             >
-                <View style={styles.header}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Text style={styles.backText}>← Regresar</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.title}>Auditoría de Picking</Text>
-                </View>
 
                 <View style={styles.formCard}>
                     <View style={styles.inputRow}>

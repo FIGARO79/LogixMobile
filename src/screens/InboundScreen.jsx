@@ -276,12 +276,8 @@ const InboundScreen = ({ navigation }) => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <KeyboardAvoidingView behavior={Platform.OS === 'any' ? 'padding' : undefined} style={styles.flex}>
-                <View style={styles.header}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}><Text style={styles.backText}>← Regresar</Text></TouchableOpacity>
-                    <Text style={styles.title}>Inbound - Recepción</Text>
-                </View>
 
                 {/* Formulario Fijo */}
                 <View style={styles.formCard}>
@@ -332,10 +328,10 @@ const InboundScreen = ({ navigation }) => {
                             {!editId && (
                                 <>
                                     <TouchableOpacity style={styles.iconButton} onPress={() => setScannerOpen(true)}>
-                                        <QrIcon size={24} color="#fff" />
+                                        <QrIcon size={28} color="#fff" />
                                     </TouchableOpacity>
                                     <TouchableOpacity style={[styles.iconButton, styles.searchButton]} onPress={() => findItem()} disabled={loading}>
-                                        {loading ? <ActivityIndicator color="#fff" size="small" /> : <Icon name="magnify" size={24} color="#fff" />}
+                                        {loading ? <ActivityIndicator color="#fff" size="small" /> : <Icon name="magnify" size={28} color="#fff" />}
                                     </TouchableOpacity>
                                 </>
                             )}
@@ -343,48 +339,57 @@ const InboundScreen = ({ navigation }) => {
                     </View>
 
                     {itemData && (
-                        <View style={styles.itemDetails}>
-                            <View style={styles.row}>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.itemDescription}>{itemData.description}</Text>
-                                    <View style={styles.row}>
-                                        <View style={styles.detailBox}><Text style={styles.detailLabel}>ABC</Text><Text style={styles.detailValue}>{itemData.itemType || 'N/A'}</Text></View>
-                                        <View style={styles.detailBox}><Text style={styles.detailLabel}>Actual</Text><Text style={[styles.detailValue, styles.monoText]}>{itemData.binLocation || 'N/A'}</Text></View>
-                                        <View style={styles.detailBox}><Text style={styles.detailLabel}>Qty GRN</Text><Text style={styles.detailValue}>{itemData.defaultQtyGrn || 0}</Text></View>
-                                    </View>
-                                </View>
-                                
-                                {itemData.suggestedBin && (
-                                    <TouchableOpacity 
-                                        style={[
-                                            styles.suggestionBox,
-                                            itemData.is_ai_prediction && styles.suggestionBoxAI
-                                        ]}
-                                        onPress={() => {
-                                            setRelocatedBin(itemData.suggestedBin);
-                                            Vibration.vibrate(50);
-                                        }}
-                                    >
-                                        <Text style={[
-                                            styles.suggestionLabel,
-                                            itemData.is_ai_prediction && styles.suggestionLabelAI
-                                        ]}>
-                                            {itemData.is_ai_prediction ? 'Predicción IA' : 'Slotting'}
-                                        </Text>
-                                        <View style={styles.rowCentered}>
+                        <View style={styles.itemDetailsCompact}>
+                            <Text style={styles.itemDescriptionSmall} numberOfLines={1}>{itemData.description}</Text>
+                            
+                            {/* Fila 1: Información Técnica */}
+                            <View style={styles.rowTight}>
+                                <View style={styles.detailBoxSmall}><Text style={styles.detailLabelTiny}>ABC</Text><Text style={styles.detailValueSmall}>{itemData.itemType || '-'}</Text></View>
+                                <View style={styles.detailBoxSmall}><Text style={styles.detailLabelTiny}>UBICACIÓN</Text><Text style={[styles.detailValueSmall, styles.monoText]}>{itemData.binLocation || '-'}</Text></View>
+                            </View>
+
+                            {/* Fila 2: Alertas y Sugerencias (Solo si existen) */}
+                            {(itemData.xdockTotal > 0 || itemData.suggestedBin) && (
+                                <View style={[styles.rowTight, { marginTop: 6 }]}>
+                                    {itemData.xdockTotal > 0 && (
+                                        <View style={[styles.xdockBadge, itemData.xdockPending > 0 && styles.xdockBadgePending]}>
                                             <Icon 
-                                                name={itemData.is_ai_prediction ? "robot" : "auto-fix"} 
-                                                size={18} 
-                                                color={itemData.is_ai_prediction ? "#1d4ed8" : "#16a34a"} 
+                                                name={itemData.xdockPending > 0 ? "truck-fast" : "truck-check"} 
+                                                size={16} 
+                                                color={itemData.xdockPending > 0 ? "#b91c1c" : "#15803d"} 
                                             />
-                                            <Text style={[styles.suggestionValue, styles.monoText]}>
-                                                {itemData.suggestedBin}
+                                            <Text style={[styles.xdockTextTiny, itemData.xdockPending > 0 && styles.xdockTextPendingTiny]}>
+                                                XDOCK: {itemData.xdockPending}/{itemData.xdockTotal}
                                             </Text>
                                         </View>
-                                        <Text style={styles.suggestionHint}>Tap para usar</Text>
-                                    </TouchableOpacity>
-                                )}
-                            </View>
+                                    )}
+
+                                    {itemData.suggestedBin && (
+                                        <TouchableOpacity 
+                                            style={[
+                                                styles.suggestionBadge,
+                                                itemData.is_ai_prediction && styles.suggestionBadgeAI
+                                            ]}
+                                            onPress={() => {
+                                                setRelocatedBin(itemData.suggestedBin);
+                                                Vibration.vibrate(50);
+                                            }}
+                                        >
+                                            <Icon 
+                                                name={itemData.is_ai_prediction ? "robot" : "auto-fix"} 
+                                                size={16} 
+                                                color={itemData.is_ai_prediction ? "#1d4ed8" : "#15803d"} 
+                                            />
+                                            <Text style={[
+                                                styles.suggestionBadgeText,
+                                                itemData.is_ai_prediction && styles.suggestionBadgeTextAI
+                                            ]}>
+                                                {itemData.is_ai_prediction ? 'IA' : 'SLOT'}: {itemData.suggestedBin}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            )}
                         </View>
                     )}
 
@@ -442,23 +447,144 @@ const InboundScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8f9fa' },
     flex: { flex: 1 },
-    header: { padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
-    backButton: { paddingVertical: 10, paddingRight: 20, marginBottom: 8 },
-    backText: { color: '#0854a0', fontSize: 16, fontWeight: '600' },
-    title: { fontSize: 24, fontWeight: 'bold', color: '#2c3e50' },
+    header: { 
+        paddingHorizontal: 16, 
+        paddingVertical: 4, 
+        backgroundColor: '#fff', 
+        borderBottomWidth: 1, 
+        borderBottomColor: '#eee',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between'
+    },
+    headerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    backButton: { 
+        paddingVertical: 8, 
+        paddingRight: 12,
+    },
+    backText: { color: '#0854a0', fontSize: 14, fontWeight: '600' },
+    title: { fontSize: 18, fontWeight: 'bold', color: '#2c3e50' },
     listContent: { paddingBottom: 40 },
-    formCard: { backgroundColor: '#fff', margin: 12, padding: 16, borderRadius: 12, elevation: 3 },
-    row: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+    formCard: { backgroundColor: '#fff', margin: 8, padding: 12, borderRadius: 12, elevation: 3 },
+    row: { flexDirection: 'row', gap: 10, marginBottom: 8 },
     rowCentered: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    inputGroup: { marginBottom: 12 },
-    inputLabel: { fontSize: 12, fontWeight: '600', color: '#666', marginBottom: 6 },
-    input: { backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, fontSize: 16, color: '#000' },
+    inputGroup: { marginBottom: 8 },
+    inputLabel: { fontSize: 11, fontWeight: '600', color: '#666', marginBottom: 4 },
+    input: { backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingVertical: 12, paddingHorizontal: 15, fontSize: 18, color: '#000' },
     inputDisabled: { backgroundColor: '#e9ecef', color: '#6c757d' },
     monoText: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    iconButton: { backgroundColor: '#354a5f', width: 56, height: 56, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    iconButton: { backgroundColor: '#354a5f', width: 56, height: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
     searchButton: { backgroundColor: '#0854a0' },
-    itemDetails: { backgroundColor: '#e8f4fc', padding: 12, borderRadius: 8, marginBottom: 12, borderWidth: 1, borderColor: '#cce4f6' },
-    itemDescription: { fontSize: 14, fontWeight: '600', color: '#333', marginBottom: 10, flexShrink: 1 },
+    itemDetailsCompact: {
+        backgroundColor: '#f1f5f9',
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderRadius: 10,
+        marginBottom: 12,
+        borderWidth: 1.5,
+        borderColor: '#cbd5e1',
+        elevation: 2,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+    },
+    rowItemInfo: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    rowTight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 10,
+        marginTop: 8,
+    },
+    rowCenteredTight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    itemDescriptionSmall: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#0f172a',
+        flexShrink: 1,
+        lineHeight: 20,
+    },
+    detailBoxSmall: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#fff',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    detailLabelTiny: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#64748b',
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
+    },
+    detailValueSmall: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#1e293b',
+    },
+    xdockBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fef2f2',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        gap: 6,
+        borderWidth: 1,
+        borderColor: '#fecaca',
+    },
+    xdockBadgePending: {
+        backgroundColor: '#fff1f2',
+        borderColor: '#fda4af',
+    },
+    xdockTextTiny: {
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: '#b91c1c',
+    },
+    xdockTextPendingTiny: {
+        color: '#9f1239',
+    },
+    suggestionBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f0fdf4',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        gap: 6,
+        borderWidth: 1,
+        borderColor: '#bbf7d0',
+    },
+    suggestionBadgeAI: {
+        backgroundColor: '#eff6ff',
+        borderColor: '#bfdbfe',
+    },
+    suggestionBadgeText: {
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: '#15803d',
+    },
+    suggestionBadgeTextAI: {
+        color: '#1d4ed8',
+    },
     suggestionBox: {
         backgroundColor: '#f0fdf4',
         padding: 8,

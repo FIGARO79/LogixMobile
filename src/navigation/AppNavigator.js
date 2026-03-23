@@ -9,12 +9,13 @@ import CountsScreen from '../screens/CountsScreen';
 import PickingScreen from '../screens/PickingScreen';
 import InboundScreen from '../screens/InboundScreen';
 import SyncStatusHeader from '../components/SyncStatusHeader';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const Stack = createNativeStackNavigator();
 
 const AppNavigator = () => {
-    const { splashLoading, userInfo } = useContext(AuthContext);
+    const { splashLoading, userInfo, logout } = useContext(AuthContext);
 
     if (splashLoading) {
         return (
@@ -39,7 +40,17 @@ const AppNavigator = () => {
                         <Stack.Screen 
                             name="Dashboard" 
                             component={DashboardScreen} 
-                            options={{ title: 'LogixMobile' }}
+                            options={{ 
+                                title: 'LogixMobile',
+                                headerLeft: () => (
+                                    <TouchableOpacity 
+                                        onPress={() => logout()} 
+                                        style={{ marginLeft: 0, paddingRight: 15 }}
+                                    >
+                                        <Icon name="logout" size={24} color="#dc2626" />
+                                    </TouchableOpacity>
+                                )
+                            }}
                         />
                         <Stack.Screen name="Stock" component={StockScreen} options={{ title: 'Inventario' }} />
                         <Stack.Screen name="Counts" component={CountsScreen} options={{ title: 'Conteos' }} />
