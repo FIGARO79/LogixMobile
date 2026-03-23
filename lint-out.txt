@@ -1,0 +1,122 @@
+
+> LogixMobile@2.0.5 lint
+> eslint .
+
+
+/home/fabio/LogixMobile/src/components/AuditScannerModal.jsx
+  98:21  warning  Missing radix parameter  radix
+
+/home/fabio/LogixMobile/src/components/ScannerModal.jsx
+    1:46  warning  'useMemo' is defined but never used                                                                                   no-unused-vars
+   67:8   error    React Hook useEffect has a missing dependency: 'animValue'. Either include it or remove the dependency array          react-hooks/exhaustive-deps
+   86:8   error    React Hook useEffect has a missing dependency: 'requestPermission'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  134:34  warning  Inline style: { flex: 1 }                                                                                             react-native/no-inline-styles
+
+/home/fabio/LogixMobile/src/components/SyncStatusHeader.jsx
+  35:44  warning  Inline style: { color: '#f87171' }  react-native/no-inline-styles
+  46:44  warning  Inline style: { color: '#0ea5e9' }  react-native/no-inline-styles
+  60:44  warning  Inline style: { color: '#f59e0b' }  react-native/no-inline-styles
+  69:40  warning  Inline style: { color: '#10b981' }  react-native/no-inline-styles
+
+/home/fabio/LogixMobile/src/context/AuthContext.js
+  12:25  error  'btoa' is not defined  no-undef
+  13:51  error  'atob' is not defined  no-undef
+
+/home/fabio/LogixMobile/src/context/SyncContext.js
+  10:23  warning  'setIsSyncing' is assigned a value but never used  no-unused-vars
+
+/home/fabio/LogixMobile/src/navigation/AppNavigator.js
+  33:34  warning  Do not define components during render. React will see a new component type on every render and destroy the entire subtree’s DOM nodes and state (https://reactjs.org/docs/reconciliation.html#elements-of-different-types). Instead, move this component definition out of the parent component “AppNavigator” and pass data as props. If you want to allow component creation in props, set allowAsProps option to true  react/no-unstable-nested-components
+  45:45  warning  Do not define components during render. React will see a new component type on every render and destroy the entire subtree’s DOM nodes and state (https://reactjs.org/docs/reconciliation.html#elements-of-different-types). Instead, move this component definition out of the parent component “AppNavigator” and pass data as props. If you want to allow component creation in props, set allowAsProps option to true  react/no-unstable-nested-components
+  48:48  warning  Inline style: { marginLeft: 0, paddingRight: 15 }                                                                                                                                                                                                                                                                                                                                                                          react-native/no-inline-styles
+
+/home/fabio/LogixMobile/src/screens/CountsScreen.jsx
+   25:22  warning  Inline style: {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 0,
+  borderWidth: 1.5,
+  borderRadius: 2
+}   react-native/no-inline-styles
+   26:22  warning  Inline style: {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  borderTopLeftRadius: 2,
+  borderTopRightRadius: 2
+}  react-native/no-inline-styles
+   27:22  warning  Inline style: { position: 'absolute', top: 0, width: 2, borderRadius: 1 }                                             react-native/no-inline-styles
+   28:22  warning  Inline style: { position: 'absolute', top: 0, width: 2, borderRadius: 1 }                                             react-native/no-inline-styles
+   29:22  warning  Inline style: { position: 'absolute', width: 3, height: 3, borderRadius: 1 }                                          react-native/no-inline-styles
+   30:22  warning  Inline style: { position: 'absolute', width: 3, height: 3, borderRadius: 1 }                                          react-native/no-inline-styles
+   31:22  warning  Inline style: { position: 'absolute', width: 3, height: 3, borderRadius: 1 }                                          react-native/no-inline-styles
+   32:22  warning  Inline style: { position: 'absolute', width: 3, height: 3, borderRadius: 1 }                                          react-native/no-inline-styles
+   33:22  warning  Inline style: { position: 'absolute', width: 3, height: 3, borderRadius: 1 }                                          react-native/no-inline-styles
+   40:22  warning  Inline style: { position: 'absolute', top: 0, left: 0, borderWidth: 2 }                                               react-native/no-inline-styles
+   41:22  warning  Inline style: { position: 'absolute', top: 0, right: 0, borderWidth: 2 }                                              react-native/no-inline-styles
+   42:22  warning  Inline style: { position: 'absolute', bottom: 0, left: 0, borderWidth: 2 }                                            react-native/no-inline-styles
+   43:22  warning  Inline style: { position: 'absolute' }                                                                                react-native/no-inline-styles
+   44:22  warning  Inline style: { position: 'absolute', bottom: 0, right: 0, borderWidth: 1.5 }                                         react-native/no-inline-styles
+  216:34  warning  Arrow function should not return assignment                                                                           no-return-assign
+
+/home/fabio/LogixMobile/src/screens/DashboardScreen.jsx
+   7:13  warning  'logout' is assigned a value but never used                                                                  no-unused-vars
+  21:8   error    React Hook useMemo has a missing dependency: 'allModules'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+/home/fabio/LogixMobile/src/screens/InboundScreen.jsx
+   24:22  warning  Inline style: { position: 'absolute', top: 0, left: 0, borderWidth: 2 }        react-native/no-inline-styles
+   25:22  warning  Inline style: { position: 'absolute', top: 0, right: 0, borderWidth: 2 }       react-native/no-inline-styles
+   26:22  warning  Inline style: { position: 'absolute', bottom: 0, left: 0, borderWidth: 2 }     react-native/no-inline-styles
+   27:22  warning  Inline style: { position: 'absolute' }                                         react-native/no-inline-styles
+   28:22  warning  Inline style: { position: 'absolute', bottom: 0, right: 0, borderWidth: 1.5 }  react-native/no-inline-styles
+  166:26  warning  Missing radix parameter                                                        radix
+  176:34  warning  Missing radix parameter                                                        radix
+  184:31  warning  Missing radix parameter                                                        radix
+  242:30  warning  Missing radix parameter                                                        radix
+  285:58  warning  Inline style: { flex: 1 }                                                      react-native/no-inline-styles
+  298:58  warning  Inline style: { flex: 1 }                                                      react-native/no-inline-styles
+  318:55  warning  Inline style: { flex: 1 }                                                      react-native/no-inline-styles
+  353:64  warning  Inline style: { marginTop: 6 }                                                 react-native/no-inline-styles
+  397:58  warning  Inline style: { flex: 1 }                                                      react-native/no-inline-styles
+  401:58  warning  Inline style: { flex: 1 }                                                      react-native/no-inline-styles
+  436:98  warning  Inline style: { margin: 20 }                                                   react-native/no-inline-styles
+
+/home/fabio/LogixMobile/src/screens/LoginScreen.jsx
+  112:84  warning  Inline style: { flex: 1 }  react-native/no-inline-styles
+
+/home/fabio/LogixMobile/src/screens/PickingScreen.jsx
+    1:38  warning  'useRef' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                          no-unused-vars
+   25:7   warning  'QrIcon' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                 no-unused-vars
+   27:22  warning  Inline style: { position: 'absolute', top: 0, left: 0, borderWidth: 2 }                                                                                                                                                                                                                                                                                                                                                     react-native/no-inline-styles
+   28:22  warning  Inline style: { position: 'absolute', top: 0, right: 0, borderWidth: 2 }                                                                                                                                                                                                                                                                                                                                                    react-native/no-inline-styles
+   29:22  warning  Inline style: { position: 'absolute', bottom: 0, left: 0, borderWidth: 2 }                                                                                                                                                                                                                                                                                                                                                  react-native/no-inline-styles
+   30:22  warning  Inline style: { position: 'absolute' }                                                                                                                                                                                                                                                                                                                                                                                      react-native/no-inline-styles
+   31:22  warning  Inline style: { position: 'absolute', bottom: 0, right: 0, borderWidth: 1.5 }                                                                                                                                                                                                                                                                                                                                               react-native/no-inline-styles
+   77:30  warning  Do not define components during render. React will see a new component type on every render and destroy the entire subtree’s DOM nodes and state (https://reactjs.org/docs/reconciliation.html#elements-of-different-types). Instead, move this component definition out of the parent component “PickingScreen” and pass data as props. If you want to allow component creation in props, set allowAsProps option to true  react/no-unstable-nested-components
+   78:68  warning  Inline style: { marginRight: 10 }                                                                                                                                                                                                                                                                                                                                                                                           react-native/no-inline-styles
+   79:38  warning  Inline style: { color: '#dc2626', fontWeight: 'bold' }                                                                                                                                                                                                                                                                                                                                                                      react-native/no-inline-styles
+   89:8   error    React Hook useEffect has a missing dependency: 'handleReset'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  146:43  warning  ["Qty"] is better written in dot notation                                                                                                                                                                                                                                                                                                                                                                                   dot-notation
+  148:47  warning  ["Qty"] is better written in dot notation                                                                                                                                                                                                                                                                                                                                                                                   dot-notation
+  409:11  warning  'totalScanned' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                           no-unused-vars
+  410:11  warning  'totalRequired' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                          no-unused-vars
+  439:34  warning  Inline style: { flexDirection: 'row', alignItems: 'center', gap: 8 }                                                                                                                                                                                                                                                                                                                                                        react-native/no-inline-styles
+  611:60  warning  Inline style: { maxHeight: '80%' }                                                                                                                                                                                                                                                                                                                                                                                          react-native/no-inline-styles
+  622:58  warning  Inline style: { flex: 1 }                                                                                                                                                                                                                                                                                                                                                                                                   react-native/no-inline-styles
+  632:88  warning  Inline style: { marginTop: 20 }                                                                                                                                                                                                                                                                                                                                                                                             react-native/no-inline-styles
+  693:66  warning  Inline style: { color: '#b91c1c' }                                                                                                                                                                                                                                                                                                                                                                                          react-native/no-inline-styles
+
+/home/fabio/LogixMobile/src/screens/StockScreen.jsx
+   25:22  warning  Inline style: { position: 'absolute', top: 0, left: 0, borderWidth: 2 }        react-native/no-inline-styles
+   27:22  warning  Inline style: { position: 'absolute', top: 0, right: 0, borderWidth: 2 }       react-native/no-inline-styles
+   29:22  warning  Inline style: { position: 'absolute', bottom: 0, left: 0, borderWidth: 2 }     react-native/no-inline-styles
+   31:22  warning  Inline style: { position: 'absolute' }                                         react-native/no-inline-styles
+   33:22  warning  Inline style: { position: 'absolute', bottom: 0, right: 0, borderWidth: 1.5 }  react-native/no-inline-styles
+   60:53  warning  Unexpected control character(s) in regular expression: \x00, \x1f              no-control-regex
+  104:22  warning  Missing radix parameter                                                        radix
+  192:71  warning  Missing radix parameter                                                        radix
+
+✖ 77 problems (6 errors, 71 warnings)
+  0 errors and 2 warnings potentially fixable with the `--fix` option.
+

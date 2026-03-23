@@ -4,7 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const DashboardScreen = ({ navigation }) => {
-    const { logout, userInfo } = useContext(AuthContext);
+    const { userInfo } = useContext(AuthContext);
 
     const allModules = [
         { id: 'inbound', title: 'Inbound', desc: 'Gestión de Entradas', screen: 'Inbound', permission: 'inbound' },

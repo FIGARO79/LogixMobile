@@ -7,7 +7,7 @@ export const SyncContext = createContext();
 
 export const SyncProvider = ({ children }) => {
     const [pendingCount, setPendingCount] = useState(0);
-    const [isSyncing, setIsSyncing] = useState(false);
+    const [isSyncing] = useState(false);
     const [isConnected, setIsConnected] = useState(true);
 
     const refreshPendingCount = useCallback(async () => {

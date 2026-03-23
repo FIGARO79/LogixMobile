@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -20,17 +20,6 @@ import ScannerModal from '../components/ScannerModal';
 import AuditScannerModal from '../components/AuditScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-
-// Custom QR Icon component
-const QrIcon = ({ size = 20, color = '#fff' }) => (
-    <View style={{ width: size, height: size }}>
-        <View style={{ position: 'absolute', top: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', top: 0, right: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', bottom: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', top: size * 0.4, left: size * 0.4, width: size * 0.2, height: size * 0.2, backgroundColor: color }} />
-        <View style={{ position: 'absolute', bottom: 0, right: 0, width: size * 0.25, height: size * 0.25, borderWidth: 1.5, borderColor: color }} />
-    </View>
-);
 
 const PickingScreen = ({ navigation }) => {
     // Load Order State
@@ -406,8 +395,7 @@ const PickingScreen = ({ navigation }) => {
         return styles.diffBad;
     };
 
-    const totalScanned = orderItems.reduce((acc, i) => acc + i.qty_scan, 0);
-    const totalRequired = orderItems.reduce((acc, i) => acc + i.qty_req, 0);
+
     const itemsComplete = orderItems.filter(i => i.qty_scan === i.qty_req && i.qty_scan > 0).length;
 
     // Package Helper Functions
