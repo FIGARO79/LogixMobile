@@ -40,7 +40,7 @@ const ManualCount = () => {
 
     const fetchRecentAudits = async () => {
         try {
-            const res = await client.get('/api/counts/recordings');
+            const res = await client.get('/api/express_audit/recordings');
             if (res.data) {
                 setRecentAudits(res.data.slice(0, 10));
             }
