@@ -289,7 +289,7 @@ const InboundScreen = ({ navigation }) => {
                                 value={importRef}
                                 onChangeText={t => setImportRef(t.toUpperCase())}
                                 onBlur={() => handleLookupReference('import_ref', importRef)}
-                                placeholder="I.R."
+                                placeholder=""
                                 editable={!editId}
                                 keyboardType="numeric"
                                 blurOnSubmit={false}
@@ -302,7 +302,7 @@ const InboundScreen = ({ navigation }) => {
                                 value={waybill}
                                 onChangeText={t => setWaybill(t.toUpperCase())}
                                 onBlur={() => handleLookupReference('waybill', waybill)}
-                                placeholder="W.B."
+                                placeholder=""
                                 blurOnSubmit={false}
                                 keyboardType="default"
                                 autoCapitalize="characters"
@@ -318,7 +318,7 @@ const InboundScreen = ({ navigation }) => {
                                 style={[styles.input, { flex: 1 }, editId && styles.inputDisabled, styles.monoText]}
                                 value={itemCode}
                                 onChangeText={t => setItemCode(t.toUpperCase())}
-                                placeholder="Escanear o escribir"
+                                placeholder=""
                                 editable={!editId}
                                 onSubmitEditing={() => findItem()}
                                 blurOnSubmit={false}
@@ -400,7 +400,7 @@ const InboundScreen = ({ navigation }) => {
                         </View>
                         <View style={[styles.inputGroup, { flex: 1 }]}>
                             <Text style={styles.inputLabel}>Relocate Bin (Opc.)</Text>
-                            <TextInput style={[styles.input, styles.monoText]} value={relocatedBin} onChangeText={t => setRelocatedBin(t.toUpperCase())} placeholder="Nuevo bin" blurOnSubmit={false} />
+                            <TextInput style={[styles.input, styles.monoText]} value={relocatedBin} onChangeText={t => setRelocatedBin(t.toUpperCase())} placeholder="" blurOnSubmit={false} />
                         </View>
                     </View>
 

@@ -763,17 +763,17 @@ const PickingScreen = ({ navigation }) => {
                                 style={styles.input}
                                 value={orderNumber}
                                 onChangeText={setOrderNumber}
-                                placeholder="0043785"
+                                placeholder=""
                                 autoCapitalize="characters"
                             />
                         </View>
                         <View style={styles.inputGroup}>
-                            <Text style={styles.inputLabel}>Despatch</Text>
+                            <Text style={styles.inputLabel}>/Despatch</Text>
                             <TextInput
                                 style={styles.input}
                                 value={despatchNumber}
                                 onChangeText={setDespatchNumber}
-                                placeholder="00"
+                                placeholder=""
                                 autoCapitalize="characters"
                             />
                         </View>

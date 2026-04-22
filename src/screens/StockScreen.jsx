@@ -132,7 +132,7 @@ const StockScreen = ({ navigation }) => {
                             style={styles.input}
                             value={itemCode}
                             onChangeText={(text) => setItemCode(text.toUpperCase())}
-                            placeholder="Ej: ABC123"
+                            placeholder=""
                             autoCapitalize="characters"
                             returnKeyType="search"
                             onSubmitEditing={handleSearch}
@@ -275,27 +275,6 @@ const styles = StyleSheet.create({
     },
     flex: {
         flex: 1,
-    },
-    header: {
-        padding: 16,
-        backgroundColor: '#fff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-    },
-    backButton: {
-        paddingVertical: 10,
-        paddingRight: 20,
-        marginBottom: 8,
-    },
-    backText: {
-        color: '#0070d2',
-        fontSize: 16,
-        fontWeight: '600',
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#2c3e50',
     },
     content: {
         flex: 1,
@@ -530,10 +509,6 @@ const styles = StyleSheet.create({
     emptyState: {
         alignItems: 'center',
         paddingVertical: 60,
-    },
-    emptyIcon: {
-        fontSize: 48,
-        marginBottom: 16,
     },
     emptyText: {
         fontSize: 14,
