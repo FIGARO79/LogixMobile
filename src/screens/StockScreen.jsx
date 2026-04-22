@@ -250,7 +250,6 @@ const StockScreen = ({ navigation }) => {
                     {/* Empty State */}
                     {!itemData && !error && !loading && (
                         <View style={styles.emptyState}>
-                            <Icon name="database-search" size={60} color="#e5e7eb" />
                             <Text style={styles.emptyText}>
                                 Ingresa un código de ítem para consultar su disponibilidad y ubicación.
                             </Text>

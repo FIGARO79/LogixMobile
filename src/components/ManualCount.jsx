@@ -122,7 +122,7 @@ const ManualCount = () => {
         setScannerOpen(false);
         const text = code.trim().toUpperCase();
         
-        if (scanTarget === 'bin' || (!scanTarget && !binLocation)) {
+        if (scanTarget === 'bin') {
             setBinLocation(text);
             Vibration.vibrate(70);
             setTimeout(() => itemRef.current?.focus(), 150);
@@ -130,6 +130,7 @@ const ManualCount = () => {
             setItemCode(text);
             handleSearchItem(text);
         }
+        setScanTarget(null);
     };
 
     const difference = itemData ? (parseInt(physicalQty || 0, 10) - itemData.system_qty) : 0;
@@ -195,30 +196,30 @@ const ManualCount = () => {
                         </Text>
                     </View>
 
-                    <View style={styles.row}>
-                        <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                            <Text style={styles.label}>Cant. Física</Text>
+                    <View style={styles.inputGroup}>
+                        <Text style={styles.label}>Cant. Física</Text>
+                        <View style={styles.qtyRow}>
                             <TextInput
                                 ref={qtyRef}
-                                style={[styles.input, styles.qtyInput]}
+                                style={[styles.input, styles.qtyInput, { marginRight: 10 }]}
                                 value={physicalQty}
                                 onChangeText={setPhysicalQty}
                                 placeholder="0"
                                 keyboardType="numeric"
                                 onSubmitEditing={handleSave}
                             />
+                            <TouchableOpacity 
+                                style={[styles.saveButton, (isSaving || !itemData) && styles.saveButtonDisabled]}
+                                onPress={handleSave}
+                                disabled={isSaving || !itemData}
+                            >
+                                {isSaving ? (
+                                    <ActivityIndicator color="#fff" />
+                                ) : (
+                                    <Text style={styles.saveButtonText}>CONFIRMAR</Text>
+                                )}
+                            </TouchableOpacity>
                         </View>
-                        <TouchableOpacity 
-                            style={[styles.saveButton, (isSaving || !itemData) && styles.saveButtonDisabled]}
-                            onPress={handleSave}
-                            disabled={isSaving || !itemData}
-                        >
-                            {isSaving ? (
-                                <ActivityIndicator color="#fff" />
-                            ) : (
-                                <Text style={styles.saveButtonText}>CONFIRMAR</Text>
-                            )}
-                        </TouchableOpacity>
                     </View>
 
                     <View style={styles.divider} />
@@ -258,13 +259,6 @@ const ManualCount = () => {
                             </View>
                         </View>
                     )}
-                </View>
-
-                <View style={styles.infoCard}>
-                    <Text style={styles.infoTitle}>Protocolo</Text>
-                    <Text style={styles.infoText}>1. Escanea el BIN de la ubicación física.</Text>
-                    <Text style={styles.infoText}>2. Escanea el SKU del producto.</Text>
-                    <Text style={styles.infoText}>3. Cuenta las unidades e ingresa el total.</Text>
                 </View>
 
                 {recentAudits.length > 0 && (
@@ -307,7 +301,7 @@ const styles = StyleSheet.create({
     descriptionBox: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 16 },
     descriptionLabel: { fontSize: 10, fontWeight: 'bold', color: '#94a3b8', marginBottom: 4, textTransform: 'uppercase' },
     descriptionText: { fontSize: 14, fontWeight: 'bold', color: '#1e293b' },
-    row: { flexDirection: 'row', alignItems: 'flex-end' },
+    qtyRow: { flexDirection: 'row', alignItems: 'center' },
     qtyInput: { textAlign: 'center', fontSize: 20, fontWeight: 'bold' },
     saveButton: { backgroundColor: '#0854a0', borderRadius: 8, height: 50, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', flex: 1 },
     saveButtonDisabled: { backgroundColor: '#94a3b8' },

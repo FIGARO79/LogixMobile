@@ -107,7 +107,7 @@ const SpotCheckScreen = ({ navigation }) => {
         setScannerOpen(false);
         const text = code.trim().toUpperCase();
         
-        if (scanTarget === 'bin' || (!scanTarget && !binLocation)) {
+        if (scanTarget === 'bin') {
             setBinLocation(text);
             Vibration.vibrate(70);
             setTimeout(() => itemRef.current?.focus(), 150);
@@ -115,6 +115,7 @@ const SpotCheckScreen = ({ navigation }) => {
             setItemCode(text);
             handleSearchItem(text);
         }
+        setScanTarget(null);
     };
 
     return (
@@ -127,7 +128,7 @@ const SpotCheckScreen = ({ navigation }) => {
                             <Icon name="arrow-left" size={24} color="#0854a0" />
                             <Text style={styles.backText}>Volver</Text>
                         </TouchableOpacity>
-                        <Text style={styles.headerTitle}>Verificación de Saldo</Text>
+                        <Text style={styles.headerTitle}>Auditoria de Bines</Text>
                     </View>
 
                     <View style={styles.card}>
@@ -176,34 +177,34 @@ const SpotCheckScreen = ({ navigation }) => {
                         <View style={styles.descriptionBox}>
                             <Text style={styles.descriptionLabel}>Descripción del Artículo</Text>
                             <Text style={styles.descriptionText} numberOfLines={2}>
-                                {loading ? 'Buscando...' : (itemData?.description || '— ESPERANDO ARTÍCULO —')}
+                                {loading ? 'Buscando...' : (itemData?.description || '')}
                             </Text>
                         </View>
 
-                        <View style={styles.row}>
-                            <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                                <Text style={styles.label}>Cantidad Hallada</Text>
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.label}>Cantidad</Text>
+                            <View style={styles.qtyRow}>
                                 <TextInput
                                     ref={qtyRef}
-                                    style={[styles.input, styles.qtyInput]}
+                                    style={[styles.input, styles.qtyInput, { marginRight: 10 }]}
                                     value={quantity}
                                     onChangeText={setQuantity}
                                     placeholder="0"
                                     keyboardType="numeric"
                                     onSubmitEditing={handleSave}
                                 />
+                                <TouchableOpacity 
+                                    style={[styles.saveButton, (isSaving || !itemData) && styles.saveButtonDisabled]}
+                                    onPress={handleSave}
+                                    disabled={isSaving || !itemData}
+                                >
+                                    {isSaving ? (
+                                        <ActivityIndicator color="#fff" />
+                                    ) : (
+                                        <Text style={styles.saveButtonText}>REGISTRAR</Text>
+                                    )}
+                                </TouchableOpacity>
                             </View>
-                            <TouchableOpacity 
-                                style={[styles.saveButton, (isSaving || !itemData) && styles.saveButtonDisabled]}
-                                onPress={handleSave}
-                                disabled={isSaving || !itemData}
-                            >
-                                {isSaving ? (
-                                    <ActivityIndicator color="#fff" />
-                                ) : (
-                                    <Text style={styles.saveButtonText}>REGISTRAR</Text>
-                                )}
-                            </TouchableOpacity>
                         </View>
                     </View>
 
@@ -261,9 +262,9 @@ const styles = StyleSheet.create({
     descriptionBox: { backgroundColor: '#f0f4f8', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#d1d5db', marginBottom: 16 },
     descriptionLabel: { fontSize: 10, fontWeight: 'bold', color: '#64748b', marginBottom: 4, textTransform: 'uppercase' },
     descriptionText: { fontSize: 14, fontWeight: 'bold', color: '#0f172a' },
-    row: { flexDirection: 'row', alignItems: 'flex-end' },
+    qtyRow: { flexDirection: 'row', alignItems: 'center' },
     qtyInput: { textAlign: 'center', fontSize: 20, fontWeight: 'bold' },
-    saveButton: { backgroundColor: '#10b981', borderRadius: 8, height: 50, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', flex: 1.2 },
+    saveButton: { backgroundColor: '#10b981', borderRadius: 8, height: 50, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', flex: 1 },
     saveButtonDisabled: { backgroundColor: '#94a3b8' },
     saveButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold', letterSpacing: 0.5 },
     infoCard: { marginTop: 24, backgroundColor: '#e0f2fe', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#bae6fd' },
