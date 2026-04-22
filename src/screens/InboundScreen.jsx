@@ -228,7 +228,7 @@ const InboundScreen = ({ navigation }) => {
             const res = await client.get(`/api/find_item/${encodeURIComponent(log.itemCode)}/${encodeURIComponent(log.importReference)}`);
             setItemData(res.data);
             Vibration.vibrate(50);
-        } catch (e) { console.error(e); }
+        } catch (e) {}
     };
 
     const resetForm = () => {
@@ -267,7 +267,7 @@ const InboundScreen = ({ navigation }) => {
                     <View style={styles.logDetail}>
                         <Text style={styles.logLabel}>DIF</Text>
                         <Text style={[styles.logValueBold, logDiff < 0 && styles.diffNegative, logDiff > 0 && styles.diffPositive]}>
-                            {logDiff > 0 ? `+${diff}` : logDiff}
+                            {logDiff > 0 ? `+${logDiff}` : logDiff}
                         </Text>
                     </View>
                 </View>
@@ -277,7 +277,7 @@ const InboundScreen = ({ navigation }) => {
 
     return (
         <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
-            <KeyboardAvoidingView behavior={Platform.OS === 'any' ? 'padding' : undefined} style={styles.flex}>
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
 
                 {/* Formulario Fijo */}
                 <View style={styles.formCard}>

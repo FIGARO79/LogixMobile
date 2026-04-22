@@ -60,37 +60,6 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#f8f9fa',
     },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: 24,
-        backgroundColor: '#fff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-        marginBottom: 10,
-    },
-    welcomeLabel: {
-        fontSize: 14,
-        color: '#666',
-        marginBottom: 4,
-    },
-    welcomeName: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#2c3e50',
-    },
-    logoutButton: {
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        backgroundColor: '#fee2e2',
-        borderRadius: 8,
-    },
-    logoutText: {
-        color: '#dc2626',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
     grid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
