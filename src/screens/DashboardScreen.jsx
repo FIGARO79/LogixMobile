@@ -8,7 +8,7 @@ const DashboardScreen = ({ navigation }) => {
 
     const allModules = [
         { id: 'inbound', title: 'Inbound', desc: 'Gestión de Entradas', screen: 'Inbound', permission: 'inbound' },
-        { id: 'counts', title: 'Conteos', desc: 'Inventario Cíclico', screen: 'Counts', permission: 'counts' },
+        { id: 'counts', title: 'Conteos', desc: 'Cíclico y Manual', screen: 'Counts', permission: 'counts' },
         { id: 'picking', title: 'Picking', desc: 'Auditoría de Picking', screen: 'Picking', permission: 'picking' },
         { id: 'stock', title: 'Stock', desc: 'Consulta de Inventario', screen: 'Stock', permission: 'stock' },
     ];

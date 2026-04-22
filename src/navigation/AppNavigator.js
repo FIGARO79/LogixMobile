@@ -5,6 +5,7 @@ import { AuthContext } from '../context/AuthContext';
 import LoginScreen from '../screens/LoginScreen';
 import DashboardScreen from '../screens/DashboardScreen';
 import StockScreen from '../screens/StockScreen';
+import SpotCheckScreen from '../screens/SpotCheckScreen';
 import CountsScreen from '../screens/CountsScreen';
 import PickingScreen from '../screens/PickingScreen';
 import InboundScreen from '../screens/InboundScreen';
@@ -53,6 +54,7 @@ const AppNavigator = () => {
                             }}
                         />
                         <Stack.Screen name="Stock" component={StockScreen} options={{ title: 'Inventario' }} />
+                        <Stack.Screen name="SpotCheck" component={SpotCheckScreen} options={{ title: 'Spot Check', headerShown: false }} />
                         <Stack.Screen name="Counts" component={CountsScreen} options={{ title: 'Conteos' }} />
                         <Stack.Screen name="Picking" component={PickingScreen} options={{ title: 'Picking' }} />
                         <Stack.Screen name="Inbound" component={InboundScreen} options={{ title: 'Entradas' }} />

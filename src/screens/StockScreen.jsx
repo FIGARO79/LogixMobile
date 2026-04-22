@@ -114,8 +114,17 @@ const StockScreen = ({ navigation }) => {
                     {/* Search Card */}
                     <View style={styles.card}>
                         <View style={styles.cardHeaderRow}>
-                            <Icon name="magnify" size={20} color="#333" />
-                            <Text style={styles.cardHeader}>Búsqueda de Stock</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                                <Icon name="magnify" size={20} color="#333" />
+                                <Text style={styles.cardHeader}>Búsqueda de Stock</Text>
+                            </View>
+                            <TouchableOpacity 
+                                style={styles.spotCheckButton} 
+                                onPress={() => navigation.navigate('SpotCheck')}
+                            >
+                                <Icon name="plus-circle-outline" size={16} color="#0854a0" />
+                                <Text style={styles.spotCheckButtonText}>SPOT CHECK</Text>
+                            </TouchableOpacity>
                         </View>
 
                         <Text style={styles.label}>Código de Ítem</Text>
@@ -309,8 +318,25 @@ const styles = StyleSheet.create({
     cardHeaderRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        justifyContent: 'space-between',
         marginBottom: 16,
+    },
+    spotCheckButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#e8f4fc',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#0854a0',
+        gap: 4,
+    },
+    spotCheckButtonText: {
+        fontSize: 10,
+        fontWeight: 'bold',
+        color: '#0854a0',
+        letterSpacing: 0.5,
     },
     cardHeader: {
         fontSize: 16,
