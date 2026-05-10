@@ -177,7 +177,7 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
     if (!visible) return null;
 
     return (
-        <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+        <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent={true}>
             <View style={styles.container}>
                 {/* MITAD SUPERIOR: CAMARA */}
                 <View style={styles.cameraContainer}>

@@ -287,9 +287,9 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
     if (!visible) return null;
 
     return (
-        <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+        <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent={true}>
             <View style={styles.container}>
-                <View style={[styles.header, { height: 60 + insets.top, paddingTop: insets.top }]}>
+                <View style={[styles.header, { paddingTop: insets.top + 5, paddingBottom: 10 }]}>
                     <TouchableOpacity onPress={onClose} style={styles.iconBtn}><Icon name="close" size={28} color="#fff" /></TouchableOpacity>
                     <View style={styles.headerInfo}>
                         <Text style={styles.headerTitle}>ESCANER 3D — B{packageNumber}</Text>
@@ -407,7 +407,7 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#000' },
-    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, backgroundColor: '#0f172a' },
+    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, backgroundColor: '#0f172a', zIndex: 10, elevation: 5 },
     headerInfo: { flex: 1, alignItems: 'center' },
     headerTitle: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
     headerSub: { color: '#94a3b8', fontSize: 10, marginTop: 2, fontWeight: 'bold' },

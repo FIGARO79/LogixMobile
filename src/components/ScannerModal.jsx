@@ -126,7 +126,7 @@ const ScannerModal = ({ visible, onScan, onClose }) => {
     }
 
     return (
-        <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+        <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent={true}>
             <View style={styles.container}>
                 {/* Header con Controles */}
                 <View style={[styles.header, { paddingTop: insets.top, paddingBottom: 20 }]}>
