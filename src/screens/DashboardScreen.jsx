@@ -3,15 +3,15 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'rea
 import { AuthContext } from '../context/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+const allModules = [
+    { id: 'inbound', title: 'Inbound', desc: 'Gestión de Entradas', screen: 'Inbound', permission: 'inbound' },
+    { id: 'counts', title: 'Conteos', desc: 'Cíclico y Manual', screen: 'Counts', permission: 'counts' },
+    { id: 'picking', title: 'Picking', desc: 'Auditoría de Picking', screen: 'Picking', permission: 'picking' },
+    { id: 'stock', title: 'Stock', desc: 'Consulta de Inventario', screen: 'Stock', permission: 'stock' },
+];
+
 const DashboardScreen = ({ navigation }) => {
     const { userInfo } = useContext(AuthContext);
-
-    const allModules = [
-        { id: 'inbound', title: 'Inbound', desc: 'Gestión de Entradas', screen: 'Inbound', permission: 'inbound' },
-        { id: 'counts', title: 'Conteos', desc: 'Cíclico y Manual', screen: 'Counts', permission: 'counts' },
-        { id: 'picking', title: 'Picking', desc: 'Auditoría de Picking', screen: 'Picking', permission: 'picking' },
-        { id: 'stock', title: 'Stock', desc: 'Consulta de Inventario', screen: 'Stock', permission: 'stock' },
-    ];
 
     const availableModules = useMemo(() => {
         if (!userInfo) return [];

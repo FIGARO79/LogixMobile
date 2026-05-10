@@ -64,7 +64,7 @@ const ScannerModal = ({ visible, onScan, onClose }) => {
         } else {
             animValue.stopAnimation();
         }
-    }, [visible, isActive]);
+    }, [visible, isActive, animValue]);
 
     // Gestión de permisos y estado activo
     useEffect(() => {
@@ -83,7 +83,7 @@ const ScannerModal = ({ visible, onScan, onClose }) => {
             setIsFlashOn(false);
         }
         return () => clearTimeout(timeout);
-    }, [visible, hasPermission]);
+    }, [visible, hasPermission, requestPermission]);
 
     const translateY = animValue.interpolate({
         inputRange: [0, 1],

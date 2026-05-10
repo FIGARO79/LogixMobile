@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
     Text,
@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import client from '../api/client';
 import ScannerModal from '../components/ScannerModal';
 import AuditScannerModal from '../components/AuditScannerModal';
+import MeasurementScannerModal from '../components/MeasurementScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
@@ -37,10 +38,12 @@ const PickingScreen = ({ navigation }) => {
     // Package Management State
     const [currentPackage, setCurrentPackage] = useState(1);
     const [packageAssignments, setPackageAssignments] = useState({}); // { "itemCode:orderLine": { packageNum: qty } }
+    const [packageDimensions, setPackageDimensions] = useState({}); // { packageNum: {length, width, height} }
 
     // Scanning & Modals
     const [auditScannerOpen, setAuditScannerOpen] = useState(false);
     const [scannerOpen, setScannerOpen] = useState(false);
+    const [measurementScannerOpen, setMeasurementScannerOpen] = useState(false);
     const [showPackagesModal, setShowPackagesModal] = useState(false);
     const [showDiffModal, setShowDiffModal] = useState(false);
     const [showQtyModal, setShowQtyModal] = useState(false);
@@ -54,34 +57,10 @@ const PickingScreen = ({ navigation }) => {
     // Integración de escaneo por hardware (Zebra)
     useDataWedge(handleScan);
 
-    // Load recent orders on mount
-    useEffect(() => {
-        loadRecentOrders();
-    }, []);
-
-    // Manage navigation header for active audit
-    useEffect(() => {
-        if (auditActive) {
-            navigation.setOptions({
-                headerRight: () => (
-                    <TouchableOpacity onPress={handleReset} style={{ marginRight: 10 }}>
-                        <Text style={{ color: '#dc2626', fontWeight: 'bold' }}>Cerrar</Text>
-                    </TouchableOpacity>
-                ),
-            });
-        } else {
-            // Restore default header Right (handled by AppNavigator usually, but we can clear it)
-            navigation.setOptions({
-                headerRight: undefined,
-            });
-        }
-    }, [auditActive, navigation]);
-
-    const loadRecentOrders = async () => {
+    const loadRecentOrders = useCallback(async () => {
         try {
             const res = await client.get('/api/picking/tracking');
             const data = res.data || [];
-            // Filter out orders with no valid order number or specifically 'None'
             const filtered = data.filter(o => 
                 o.order_number && 
                 o.order_number !== 'None' && 
@@ -92,34 +71,14 @@ const PickingScreen = ({ navigation }) => {
         } catch (e) {
             console.error('Error loading recent orders:', e);
         }
-    };
+    }, []);
 
-    const handleLoadOrder = async () => {
-        if (!orderNumber || !despatchNumber) {
-            Alert.alert('Error', 'Ingrese Order y Despatch Number');
-            return;
-        }
+    // Load recent orders on mount
+    useEffect(() => {
+        loadRecentOrders();
+    }, [loadRecentOrders]);
 
-        // Check if already audited in recentOrders list
-        const recentInfo = recentOrders.find(
-            o => o.order_number === orderNumber && o.despatch_number === despatchNumber
-        );
-
-        if (recentInfo?.is_audited) {
-            Alert.alert(
-                'Pedido Auditado',
-                'Este pedido ya ha sido auditado anteriormente. ¿Desea auditarlo de nuevo?',
-                [
-                    { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Auditar de nuevo', onPress: () => fetchOrderData() }
-                ]
-            );
-        } else {
-            fetchOrderData();
-        }
-    };
-
-    const fetchOrderData = async () => {
+    const fetchOrderData = useCallback(async () => {
         setLoadingOrder(true);
         try {
             const res = await client.get(`/api/picking/order/${orderNumber}/${despatchNumber}`);
@@ -138,6 +97,7 @@ const PickingScreen = ({ navigation }) => {
                 }));
                 setOrderItems(items);
                 setPackageAssignments({});
+                setPackageDimensions({});
                 setCurrentPackage(1);
                 setAuditActive(true);
             } else {
@@ -149,12 +109,37 @@ const PickingScreen = ({ navigation }) => {
         } finally {
             setLoadingOrder(false);
         }
+    }, [orderNumber, despatchNumber]);
+
+    const handleLoadOrder = async () => {
+        if (!orderNumber || !despatchNumber) {
+            Alert.alert('Error', 'Ingrese Order y Despatch Number');
+            return;
+        }
+
+        const recentInfo = recentOrders.find(
+            o => o.order_number === orderNumber && o.despatch_number === despatchNumber
+        );
+
+        if (recentInfo?.is_audited) {
+            Alert.alert(
+                'Pedido Auditado',
+                'Este pedido ya ha sido auditado anteriormente. ¿Desea auditarlo de nuevo?',
+                [
+                    { text: 'Cancelar', style: 'cancel' },
+                    { text: 'Auditar de nuevo', onPress: () => fetchOrderData() }
+                ]
+            );
+        } else {
+            fetchOrderData();
+        }
     };
 
-    const handleReset = () => {
+    const handleReset = useCallback(() => {
         setAuditActive(false);
         setOrderItems([]);
         setPackageAssignments({});
+        setPackageDimensions({});
         setCurrentPackage(1);
         setOrderNumber('');
         setDespatchNumber('');
@@ -162,7 +147,24 @@ const PickingScreen = ({ navigation }) => {
         setCustomerCode('');
         setPackagesCount('');
         loadRecentOrders();
-    };
+    }, [loadRecentOrders]);
+
+    // Manage navigation header for active audit
+    useEffect(() => {
+        if (auditActive) {
+            navigation.setOptions({
+                headerRight: () => (
+                    <TouchableOpacity onPress={handleReset} style={{ marginRight: 10 }}>
+                        <Text style={{ color: '#dc2626', fontWeight: 'bold' }}>Cerrar</Text>
+                    </TouchableOpacity>
+                ),
+            });
+        } else {
+            navigation.setOptions({
+                headerRight: undefined,
+            });
+        }
+    }, [auditActive, navigation, handleReset]);
 
     const handleScan = (code) => {
         if (!code || typeof code !== 'string') return;
@@ -209,12 +211,6 @@ const PickingScreen = ({ navigation }) => {
         }
     };
 
-    /**
-     * Distribuye `qtyToAdd` entre todas las líneas del ítem con ese `itemCode`.
-     * Si qtyToAdd > 0: llena las líneas en orden (primera incompleta primero).
-     * Si qtyToAdd < 0: vacía desde la última línea hacia atrás.
-     * El excedente (sobre qty_req total) se acumula en la primera línea.
-     */
     const updateItemQuantity = (itemCode, qtyToAdd) => {
         if (qtyToAdd === 0) return;
 
@@ -230,7 +226,6 @@ const PickingScreen = ({ navigation }) => {
         const assignmentsToUpdate = [];
 
         if (remaining > 0) {
-            // Distribuir de la primera a la última línea
             for (const idx of lineIndices) {
                 if (remaining <= 0) break;
                 const line = updatedItems[idx];
@@ -242,14 +237,12 @@ const PickingScreen = ({ navigation }) => {
                     assignmentsToUpdate.push({ key: `${line.code}:${line.order_line}`, qty: toAdd });
                 }
             }
-            // Exceso en la primera línea
             if (remaining > 0) {
                 const line = updatedItems[lineIndices[0]];
                 line.qty_scan += remaining;
                 assignmentsToUpdate.push({ key: `${line.code}:${line.order_line}`, qty: remaining });
             }
         } else {
-            // Fase 1: remover exceso
             let toRemove = Math.abs(remaining);
             for (const idx of lineIndices) {
                 if (toRemove <= 0) break;
@@ -262,7 +255,6 @@ const PickingScreen = ({ navigation }) => {
                     assignmentsToUpdate.push({ key: `${line.code}:${line.order_line}`, qty: -canRemove });
                 }
             }
-            // Fase 2: quitar desde el final
             for (const idx of [...lineIndices].reverse()) {
                 if (toRemove <= 0) break;
                 const line = updatedItems[idx];
@@ -273,12 +265,10 @@ const PickingScreen = ({ navigation }) => {
             }
         }
 
-        // Recalcular diferencia para las líneas modificadas
         for (const idx of lineIndices) {
             updatedItems[idx].difference = updatedItems[idx].qty_scan - updatedItems[idx].qty_req;
         }
 
-        // Aplicar actualizaciones de estado
         setOrderItems(updatedItems);
 
         setPackageAssignments(prev => {
@@ -289,7 +279,6 @@ const PickingScreen = ({ navigation }) => {
                 if (!newAssignments[key]) newAssignments[key] = {};
                 const currentVal = newAssignments[key][pkgNum] || 0;
                 newAssignments[key][pkgNum] = Math.max(0, currentVal + qty);
-                // Limpiar si queda en 0
                 if (newAssignments[key][pkgNum] === 0) {
                     delete newAssignments[key][pkgNum];
                 }
@@ -311,7 +300,6 @@ const PickingScreen = ({ navigation }) => {
         const itemCode = selectedItem.code;
         updateItemQuantity(itemCode, qtyToAdd);
 
-        // Comprobar si el total escaneado excederá el total requerido en todas las líneas
         const totalReq = orderItems
             .filter(i => i.code === itemCode)
             .reduce((sum, i) => sum + i.qty_req, 0);
@@ -333,9 +321,17 @@ const PickingScreen = ({ navigation }) => {
         setManualCode('');
     };
 
+    const handleConfirmDimensions = (dims) => {
+        setPackageDimensions(prev => ({
+            ...prev,
+            [currentPackage]: dims
+        }));
+        setMeasurementScannerOpen(false);
+        Alert.alert('Éxito', `Dimensiones para Bulto ${currentPackage} guardadas.`);
+    };
+
     const handleFinalize = () => {
         const hasDifferences = orderItems.some(i => i.qty_scan !== i.qty_req);
-        // Pre-fill packages count with the highest package number used
         let maxPkg = currentPackage;
         Object.values(packageAssignments).forEach(itemPkgs => {
             Object.keys(itemPkgs).forEach(p => {
@@ -369,7 +365,11 @@ const PickingScreen = ({ navigation }) => {
                     qty_scan: i.qty_scan
                 })),
                 packages: parseInt(packagesCount || 0, 10),
-                packages_assignment: packageAssignments
+                packages_assignment: packageAssignments,
+                packages_dimensions: Object.entries(packageDimensions).map(([num, dims]) => ({
+                    package_number: parseInt(num, 10),
+                    ...dims
+                }))
             };
 
             await client.post('/api/save_picking_audit', payload);
@@ -395,10 +395,8 @@ const PickingScreen = ({ navigation }) => {
         return styles.diffBad;
     };
 
-
     const itemsComplete = orderItems.filter(i => i.qty_scan === i.qty_req && i.qty_scan > 0).length;
 
-    // Package Helper Functions
     const nextPackage = () => setCurrentPackage(prev => prev + 1);
     const prevPackage = () => setCurrentPackage(prev => Math.max(1, prev - 1));
 
@@ -488,37 +486,39 @@ const PickingScreen = ({ navigation }) => {
         </TouchableOpacity>
     );
 
-    // Active Audit View
     if (auditActive) {
         const pkgItems = getItemsInCurrentPackage();
+        const pkgHasDims = !!packageDimensions[currentPackage];
+
         return (
             <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                     style={styles.flex}
                 >
-
-                    {/* Package Selector Bar */}
                     <View style={styles.packageBar}>
                         <TouchableOpacity onPress={prevPackage} style={styles.pkgNavButton}>
                             <Icon name="chevron-left" size={28} color="#0854a0" />
                         </TouchableOpacity>
                         <TouchableOpacity
-                            style={styles.pkgDisplay}
+                            style={[styles.pkgDisplay, pkgHasDims && styles.pkgDisplayWithDims]}
                             onPress={() => setShowReviewModal(true)}
                         >
-                            <Icon name="package-variant-closed" size={20} color="#0854a0" />
-                            <Text style={styles.pkgDisplayText}>BULTO {currentPackage}</Text>
-                            <View style={styles.pkgItemCount}>
+                            <Icon name={pkgHasDims ? "package-variant" : "package-variant-closed"} size={20} color={pkgHasDims ? "#16a34a" : "#0854a0"} />
+                            <Text style={[styles.pkgDisplayText, pkgHasDims && styles.pkgDisplayTextWithDims]}>BULTO {currentPackage}</Text>
+                            <View style={[styles.pkgItemCount, pkgHasDims && styles.pkgItemCountWithDims]}>
                                 <Text style={styles.pkgItemCountText}>{pkgItems.length} ítems</Text>
                             </View>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => setMeasurementScannerOpen(true)} style={styles.pkgMeasureButton}>
+                            <Icon name="ruler" size={24} color="#0854a0" />
+                            <Text style={styles.pkgMeasureText}>MEDIR</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={nextPackage} style={styles.pkgNavButton}>
                             <Icon name="plus-circle-outline" size={28} color="#0854a0" />
                         </TouchableOpacity>
                     </View>
 
-                    {/* consolidated Scan & Search Bar */}
                     <View style={styles.searchBarSection}>
                         <View style={styles.searchBar}>
                             <TouchableOpacity
@@ -550,14 +550,12 @@ const PickingScreen = ({ navigation }) => {
                         </View>
                     </View>
 
-                    {/* Progress */}
                     <View style={styles.progressBar}>
                         <Text style={styles.progressText}>
                             Progreso: {itemsComplete}/{orderItems.length} líneas completadas
                         </Text>
                     </View>
 
-                    {/* Items List */}
                     <FlatList
                         data={orderItems}
                         renderItem={renderItem}
@@ -565,7 +563,6 @@ const PickingScreen = ({ navigation }) => {
                         contentContainerStyle={styles.listContent}
                     />
 
-                    {/* Footer */}
                     <View style={styles.footer}>
                         <TouchableOpacity
                             style={styles.finalizeButton}
@@ -576,7 +573,6 @@ const PickingScreen = ({ navigation }) => {
                     </View>
                 </KeyboardAvoidingView>
 
-                {/* Audit Scanner Modal (Continuous) */}
                 <AuditScannerModal
                     visible={auditScannerOpen}
                     orderItems={orderItems}
@@ -586,14 +582,19 @@ const PickingScreen = ({ navigation }) => {
                     onClose={() => setAuditScannerOpen(false)}
                 />
 
-                {/* Scanner Modal (Single Scan) */}
                 <ScannerModal
                     visible={scannerOpen}
                     onScan={handleScan}
                     onClose={() => setScannerOpen(false)}
                 />
 
-                {/* Package Review Modal */}
+                <MeasurementScannerModal
+                    visible={measurementScannerOpen}
+                    packageNumber={currentPackage}
+                    onConfirm={handleConfirmDimensions}
+                    onClose={() => setMeasurementScannerOpen(false)}
+                />
+
                 <Modal visible={showReviewModal} transparent animationType="slide">
                     <View style={styles.modalOverlay}>
                         <View style={[styles.modalContent, { maxHeight: '80%' }]}>
@@ -601,6 +602,18 @@ const PickingScreen = ({ navigation }) => {
                                 <Icon name="package-variant-closed" size={24} color="#1e293b" />
                                 <Text style={styles.modalTitle}>Contenido del Bulto {currentPackage}</Text>
                             </View>
+                            
+                            {pkgHasDims && (
+                                <View style={styles.dimensionsReview}>
+                                    <Text style={styles.dimTitle}>Dimensiones Capturadas:</Text>
+                                    <Text style={styles.dimValue}>
+                                        {packageDimensions[currentPackage].length}x
+                                        {packageDimensions[currentPackage].width}x
+                                        {packageDimensions[currentPackage].height} cm
+                                    </Text>
+                                </View>
+                            )}
+
                             <ScrollView style={styles.reviewList}>
                                 {pkgItems.length === 0 ? (
                                     <Text style={styles.emptyReviewText}>Este bulto está vacío</Text>
@@ -626,7 +639,6 @@ const PickingScreen = ({ navigation }) => {
                     </View>
                 </Modal>
 
-                {/* Quantity Modal */}
                 <Modal visible={showQtyModal} transparent animationType="fade">
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
@@ -672,7 +684,6 @@ const PickingScreen = ({ navigation }) => {
                     </View>
                 </Modal>
 
-                {/* Differences Alert Modal */}
                 <Modal visible={showDiffModal} transparent animationType="fade">
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
@@ -704,7 +715,6 @@ const PickingScreen = ({ navigation }) => {
                     </View>
                 </Modal>
 
-                {/* Final Packages Count Modal */}
                 <Modal visible={showPackagesModal} transparent animationType="fade">
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
@@ -747,14 +757,12 @@ const PickingScreen = ({ navigation }) => {
         );
     }
 
-    // Load Order View (Form unchanged)
     return (
         <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={styles.flex}
             >
-
                 <View style={styles.formCard}>
                     <View style={styles.inputRow}>
                         <View style={styles.inputGroup}>
@@ -816,577 +824,102 @@ const PickingScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#f8f9fa',
-    },
-    flex: {
-        flex: 1,
-    },
-    header: {
-        padding: 16,
-        backgroundColor: '#fff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-    },
-    backButton: {
-        marginBottom: 8,
-    },
-    backText: {
-        color: '#0854a0',
-        fontSize: 16,
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#2c3e50',
-    },
-    formCard: {
-        backgroundColor: '#fff',
-        margin: 12,
-        padding: 16,
-        borderRadius: 12,
-        elevation: 2,
-    },
-    inputRow: {
-        flexDirection: 'row',
-        gap: 12,
-        marginBottom: 16,
-    },
-    inputGroup: {
-        flex: 1,
-    },
-    inputLabel: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#666',
-        marginBottom: 6,
-    },
-    input: {
-        backgroundColor: '#f5f5f5',
-        borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
-        padding: 12,
-        fontSize: 16,
-    },
-    loadButton: {
-        backgroundColor: '#0854a0',
-        padding: 16,
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    loadButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    recentSection: {
-        flex: 1,
-        paddingHorizontal: 12,
-    },
-    recentTitle: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#333',
-    },
-    refreshText: {
-        color: '#0854a0',
-        fontSize: 14,
-    },
-    recentList: {
-        paddingBottom: 20,
-    },
-    recentCard: {
-        backgroundColor: '#e8f4fc',
-        padding: 14,
-        borderRadius: 10,
-        marginBottom: 8,
-        borderWidth: 1,
-        borderColor: '#cce4f6',
-    },
-    recentCardAudited: {
-        backgroundColor: '#f1f5f9',
-        borderColor: '#e2e8f0',
-    },
-    recentHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 6,
-        justifyContent: 'space-between',
-    },
-    recentOrderNum: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#0854a0',
-    },
-    recentOrderNumAudited: {
-        color: '#64748b',
-    },
-    recentDespatch: {
-        backgroundColor: '#fff',
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 4,
-        marginLeft: 8,
-    },
-    recentDespatchText: {
-        fontSize: 12,
-        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-        color: '#666',
-    },
-    recentLinesBadge: {
-        backgroundColor: '#0854a0',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
-    },
-    recentLinesBadgeAudited: {
-        backgroundColor: '#94a3b8',
-    },
-    recentLinesText: {
-        color: '#fff',
-        fontSize: 11,
-        fontWeight: 'bold',
-    },
-    recentCustomer: {
-        fontSize: 14,
-        color: '#333',
-        fontWeight: '500',
-        marginBottom: 4,
-    },
-    recentDate: {
-        fontSize: 11,
-        color: '#888',
-        textAlign: 'right',
-    },
-    emptyText: {
-        textAlign: 'center',
-        color: '#888',
-        padding: 20,
-    },
-    // Audit View Styles
-    auditHeader: {
-        backgroundColor: '#fff',
-        padding: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-    },
-    auditInfo: {
-        flex: 1,
-    },
-    auditTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#2c3e50',
-    },
-    auditCustomer: {
-        fontSize: 14,
-        color: '#666',
-        marginTop: 2,
-    },
-    cancelButton: {
-        backgroundColor: '#fef2f2',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 6,
-    },
-    cancelButtonText: {
-        color: '#b91c1c',
-        fontSize: 12,
-        fontWeight: 'bold',
-    },
-    packageBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fff',
-        paddingVertical: 10,
-        paddingHorizontal: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-    },
-    pkgNavButton: {
-        padding: 4,
-    },
-    pkgDisplay: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#e8f4fc',
-        marginHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#0854a0',
-        gap: 8,
-    },
-    pkgDisplayText: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: '#0854a0',
-    },
-    pkgItemCount: {
-        backgroundColor: '#0854a0',
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 10,
-    },
-    pkgItemCountText: {
-        color: '#fff',
-        fontSize: 10,
-        fontWeight: 'bold',
-    },
-    searchBarSection: {
-        padding: 12,
-        backgroundColor: '#fff',
-    },
-    searchBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f1f5f9',
-        borderRadius: 12,
-        paddingHorizontal: 8,
-        height: 56,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    scanIconButton: {
-        width: 70,
-        height: 44,
-        borderRadius: 10,
-        backgroundColor: '#fff',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#0854a0',
-    },
-    scanIconText: {
-        fontSize: 10,
-        color: '#0854a0',
-        fontWeight: 'bold',
-        marginTop: -2,
-    },
-    searchBarInput: {
-        flex: 1,
-        fontSize: 16,
-        color: '#1e293b',
-        paddingHorizontal: 12,
-        height: '100%',
-    },
-    searchConfirmButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 10,
-        backgroundColor: '#0854a0',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    searchConfirmButtonDisabled: {
-        backgroundColor: '#94a3b8',
-    },
-    progressBar: {
-        backgroundColor: '#f8fafc',
-        paddingVertical: 6,
-        paddingHorizontal: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-    },
-    progressText: {
-        fontSize: 12,
-        color: '#64748b',
-        textAlign: 'center',
-    },
-    listContent: {
-        padding: 12,
-        paddingBottom: 100,
-    },
-    itemCard: {
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        padding: 14,
-        marginBottom: 8,
-        borderWidth: 1,
-        borderColor: '#e0e0e0',
-    },
-    itemComplete: {
-        backgroundColor: '#f0fdf4',
-        borderColor: '#86efac',
-    },
-    itemOver: {
-        backgroundColor: '#fef2f2',
-        borderColor: '#fca5a5',
-    },
-    itemHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 10,
-    },
-    itemInfo: {
-        flex: 1,
-        marginRight: 10,
-    },
-    itemCode: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: '#0854a0',
-    },
-    orderLineLabel: {
-        fontSize: 11,
-        color: '#94a3b8',
-        fontWeight: '500',
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    itemDesc: {
-        fontSize: 12,
-        color: '#666',
-        marginTop: 2,
-    },
-    diffBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    diffOk: {
-        backgroundColor: '#dcfce7',
-    },
-    diffBad: {
-        backgroundColor: '#fee2e2',
-    },
-    diffText: {
-        fontSize: 12,
-        fontWeight: 'bold',
-        color: '#333',
-    },
-    qtyRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 16,
-    },
-    qtyBox: {
-        minWidth: 70,
-    },
-    qtyLabel: {
-        fontSize: 10,
-        color: '#888',
-        textTransform: 'uppercase',
-        marginBottom: 2,
-    },
-    qtyValue: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#333',
-    },
-    qtyScanned: {
-        color: '#0854a0',
-    },
-    itemCodeRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        flexWrap: 'wrap',
-    },
-    lineChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 10,
-        borderWidth: 1,
-    },
-    lineChipPending: {
-        backgroundColor: '#eff6ff',
-        borderColor: '#bfdbfe',
-    },
-    lineChipComplete: {
-        backgroundColor: '#dcfce7',
-        borderColor: '#86efac',
-    },
-    lineChipText: {
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 0.3,
-    },
-    lineChipTextPending: {
-        color: '#0854a0',
-    },
-    lineChipTextComplete: {
-        color: '#16a34a',
-    },
-    itemPackageInfo: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-        gap: 4,
-    },
-    itemPackageText: {
-        fontSize: 10,
-        color: '#475569',
-        fontWeight: '500',
-    },
-    footer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: '#fff',
-        borderTopWidth: 1,
-        borderTopColor: '#e0e0e0',
-        padding: 16,
-    },
-    finalizeButton: {
-        backgroundColor: '#16a34a',
-        padding: 16,
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    finalizeButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    // Modals
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 20,
-    },
-    modalContent: {
-        backgroundColor: '#fff',
-        borderRadius: 16,
-        padding: 24,
-        width: '100%',
-        maxWidth: 340,
-    },
-    qtyModalHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 16,
-        gap: 8,
-    },
-    qtyModalBadge: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#0854a0',
-        backgroundColor: '#e8f4fc',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    selectedItemBox: {
-        backgroundColor: '#f8fafc',
-        padding: 12,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 16,
-    },
-    selectedItemCode: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: '#334155',
-    },
-    selectedItemDesc: {
-        fontSize: 12,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    modalTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#1e293b',
-        marginBottom: 12,
-    },
-    modalText: {
-        fontSize: 14,
-        color: '#64748b',
-        marginBottom: 16,
-    },
-    packagesInput: {
-        backgroundColor: '#f1f5f9',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 8,
-        padding: 12,
-        fontSize: 24,
-        textAlign: 'center',
-        color: '#1e293b',
-        marginBottom: 20,
-        fontWeight: 'bold',
-    },
-    modalButtons: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    modalButton: {
-        flex: 1,
-        padding: 14,
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    modalButtonSecondary: {
-        backgroundColor: '#f1f5f9',
-    },
-    modalButtonPrimary: {
-        backgroundColor: '#0854a0',
-    },
-    modalButtonWarning: {
-        backgroundColor: '#f59e0b',
-    },
-    modalButtonTextSecondary: {
-        color: '#475569',
-        fontWeight: '600',
-    },
-    modalButtonTextPrimary: {
-        color: '#fff',
-        fontWeight: 'bold',
-    },
-    // Review Modal Styles
-    reviewList: {
-        marginTop: 10,
-    },
-    reviewItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-    },
-    reviewItemCode: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#333',
-    },
-    reviewItemDesc: {
-        fontSize: 11,
-        color: '#666',
-    },
-    reviewItemQty: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: '#0854a0',
-        marginLeft: 10,
-    },
-    emptyReviewText: {
-        textAlign: 'center',
-        color: '#999',
-        padding: 20,
-        fontStyle: 'italic',
-    },
+    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    flex: { flex: 1 },
+    formCard: { backgroundColor: '#fff', margin: 12, padding: 16, borderRadius: 12, elevation: 2 },
+    inputRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+    inputGroup: { flex: 1 },
+    inputLabel: { fontSize: 12, fontWeight: '600', color: '#666', marginBottom: 6 },
+    input: { backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, fontSize: 16 },
+    loadButton: { backgroundColor: '#0854a0', padding: 16, borderRadius: 8, alignItems: 'center' },
+    loadButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+    recentSection: { flex: 1, paddingHorizontal: 12 },
+    recentTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
+    refreshText: { color: '#0854a0', fontSize: 14 },
+    recentList: { paddingBottom: 20 },
+    recentCard: { backgroundColor: '#e8f4fc', padding: 14, borderRadius: 10, marginBottom: 8, borderWidth: 1, borderColor: '#cce4f6' },
+    recentCardAudited: { backgroundColor: '#f1f5f9', borderColor: '#e2e8f0' },
+    recentHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, justifyContent: 'space-between' },
+    recentOrderNum: { fontSize: 18, fontWeight: 'bold', color: '#0854a0' },
+    recentOrderNumAudited: { color: '#64748b' },
+    recentDespatch: { backgroundColor: '#fff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, marginLeft: 8 },
+    recentDespatchText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: '#666' },
+    recentLinesBadge: { backgroundColor: '#0854a0', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+    recentLinesBadgeAudited: { backgroundColor: '#94a3b8' },
+    recentLinesText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
+    recentCustomer: { fontSize: 14, color: '#333', fontWeight: '500', marginBottom: 4 },
+    recentDate: { fontSize: 11, color: '#888', textAlign: 'right' },
+    emptyText: { textAlign: 'center', color: '#888', padding: 20 },
+    packageBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingVertical: 10, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
+    pkgNavButton: { padding: 4 },
+    pkgDisplay: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#e8f4fc', marginHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#0854a0', gap: 8 },
+    pkgDisplayWithDims: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
+    pkgDisplayText: { fontSize: 16, fontWeight: 'bold', color: '#0854a0' },
+    pkgDisplayTextWithDims: { color: '#16a34a' },
+    pkgItemCount: { backgroundColor: '#0854a0', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+    pkgItemCountWithDims: { backgroundColor: '#16a34a' },
+    pkgItemCountText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
+    pkgMeasureButton: { alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+    pkgMeasureText: { fontSize: 8, fontWeight: 'bold', color: '#0854a0', marginTop: -2 },
+    searchBarSection: { padding: 12, backgroundColor: '#fff' },
+    searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 8, height: 56, borderWidth: 1, borderColor: '#e2e8f0' },
+    scanIconButton: { width: 70, height: 44, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#0854a0' },
+    scanIconText: { fontSize: 10, color: '#0854a0', fontWeight: 'bold', marginTop: -2 },
+    searchBarInput: { flex: 1, fontSize: 16, color: '#1e293b', paddingHorizontal: 12, height: '100%' },
+    searchConfirmButton: { width: 44, height: 44, borderRadius: 10, backgroundColor: '#0854a0', alignItems: 'center', justifyContent: 'center' },
+    searchConfirmButtonDisabled: { backgroundColor: '#94a3b8' },
+    progressBar: { backgroundColor: '#f8fafc', paddingVertical: 6, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
+    progressText: { fontSize: 12, color: '#64748b', textAlign: 'center' },
+    listContent: { padding: 12, paddingBottom: 100 },
+    itemCard: { backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: '#e0e0e0' },
+    itemComplete: { backgroundColor: '#f0fdf4', borderColor: '#86efac' },
+    itemOver: { backgroundColor: '#fef2f2', borderColor: '#fca5a5' },
+    itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
+    itemInfo: { flex: 1, marginRight: 10 },
+    itemCode: { fontSize: 16, fontWeight: 'bold', color: '#0854a0' },
+    orderLineLabel: { fontSize: 11, color: '#94a3b8', fontWeight: '500', backgroundColor: '#f1f5f9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+    itemDesc: { fontSize: 12, color: '#666', marginTop: 2 },
+    diffBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+    diffOk: { backgroundColor: '#dcfce7' },
+    diffBad: { backgroundColor: '#fee2e2' },
+    diffText: { fontSize: 12, fontWeight: 'bold', color: '#333' },
+    qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+    qtyBox: { minWidth: 70 },
+    qtyLabel: { fontSize: 10, color: '#888', textTransform: 'uppercase', marginBottom: 2 },
+    qtyValue: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+    qtyScanned: { color: '#0854a0' },
+    itemPackageInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, gap: 4 },
+    itemPackageText: { fontSize: 10, color: '#475569', fontWeight: '500' },
+    footer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e0e0e0', padding: 16 },
+    finalizeButton: { backgroundColor: '#16a34a', padding: 16, borderRadius: 8, alignItems: 'center' },
+    finalizeButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+    modalContent: { backgroundColor: '#fff', borderRadius: 16, padding: 24, width: '100%', maxWidth: 340 },
+    modalHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+    modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#1e293b' },
+    modalText: { fontSize: 14, color: '#64748b', marginBottom: 16 },
+    modalButtons: { flexDirection: 'row', gap: 12 },
+    modalButton: { flex: 1, padding: 14, borderRadius: 8, alignItems: 'center' },
+    modalButtonSecondary: { backgroundColor: '#f1f5f9' },
+    modalButtonPrimary: { backgroundColor: '#0854a0' },
+    modalButtonWarning: { backgroundColor: '#f59e0b' },
+    modalButtonTextSecondary: { color: '#475569', fontWeight: '600' },
+    modalButtonTextPrimary: { color: '#fff', fontWeight: 'bold' },
+    qtyModalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 8 },
+    qtyModalBadge: { fontSize: 14, fontWeight: 'bold', color: '#0854a0', backgroundColor: '#e8f4fc', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+    selectedItemBox: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 16 },
+    selectedItemCode: { fontSize: 16, fontWeight: 'bold', color: '#334155' },
+    selectedItemDesc: { fontSize: 12, color: '#64748b', marginTop: 2 },
+    packagesInput: { backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, padding: 12, fontSize: 24, textAlign: 'center', color: '#1e293b', marginBottom: 20, fontWeight: 'bold' },
+    reviewList: { marginTop: 10 },
+    reviewItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
+    reviewItemCode: { fontSize: 14, fontWeight: 'bold', color: '#333' },
+    reviewItemDesc: { fontSize: 11, color: '#666' },
+    reviewItemQty: { fontSize: 16, fontWeight: 'bold', color: '#0854a0', marginLeft: 10 },
+    emptyReviewText: { textAlign: 'center', color: '#999', padding: 20, fontStyle: 'italic' },
+    dimensionsReview: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, marginBottom: 15, borderLeftWidth: 4, borderLeftColor: '#16a34a' },
+    dimTitle: { fontSize: 10, fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase' },
+    dimValue: { fontSize: 16, fontWeight: '900', color: '#1e293b', marginTop: 2 }
 });
 
 export default PickingScreen;
