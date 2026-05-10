@@ -10,6 +10,7 @@ import {
     Animated,
     Easing
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
     Camera,
     useCameraDevice,
@@ -20,6 +21,7 @@ import {
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const ScannerModal = ({ visible, onScan, onClose }) => {
+    const insets = useSafeAreaInsets();
     const { hasPermission, requestPermission } = useCameraPermission();
     const [isFlashOn, setIsFlashOn] = useState(false);
     const [isActive, setIsActive] = useState(false);
@@ -109,7 +111,7 @@ const ScannerModal = ({ visible, onScan, onClose }) => {
 
     if (!hasPermission || !device) {
         return (
-            <Modal visible={visible} transparent>
+            <Modal visible={visible} transparent onRequestClose={onClose}>
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color="#0070d2" />
                     <Text style={styles.loadingText}>
@@ -127,7 +129,7 @@ const ScannerModal = ({ visible, onScan, onClose }) => {
         <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
             <View style={styles.container}>
                 {/* Header con Controles */}
-                <View style={styles.header}>
+                <View style={[styles.header, { paddingTop: insets.top, paddingBottom: 20 }]}>
                     <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
                         <Icon name="close" size={28} color="#fff" />
                     </TouchableOpacity>
@@ -189,8 +191,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingTop: 50,
-        paddingBottom: 20,
         paddingHorizontal: 20,
         backgroundColor: 'rgba(0,0,0,0.95)',
         zIndex: 10

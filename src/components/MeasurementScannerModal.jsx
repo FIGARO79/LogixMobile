@@ -21,6 +21,7 @@ import {
     useCameraPermission,
     useCameraFormat
 } from 'react-native-vision-camera';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { accelerometer, setUpdateIntervalForType, SensorTypes } from 'react-native-sensors';
 import { map } from 'rxjs/operators';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -43,6 +44,7 @@ const STATES = {
 };
 
 const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber }) => {
+    const insets = useSafeAreaInsets();
     const { hasPermission, requestPermission } = useCameraPermission();
     const device = useCameraDevice('back');
     const [isFlashOn, setIsFlashOn] = useState(false);
@@ -198,6 +200,9 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
         }
     };
 
+    const areaTop = 60 + insets.top;
+    const areaHeight = SCREEN_HEIGHT - areaTop - 180; 
+
     const createPanResponder = (pointKey) => PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onPanResponderGrant: (evt) => {
@@ -207,8 +212,6 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
         },
         onPanResponderMove: (evt) => {
             const { pageX, pageY } = evt.nativeEvent;
-            const areaTop = 100;
-            const areaHeight = SCREEN_HEIGHT - 280; 
             setGizmoPoints(prev => ({
                 ...prev,
                 [pointKey]: { 
@@ -271,11 +274,10 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
 
     const isMeters = manualHeight.toString().includes('.') || manualHeight.toString().includes(',') || (parseFloat(manualHeight) < 10 && parseFloat(manualHeight) > 0);
 
-    const areaH = SCREEN_HEIGHT - 280;
-    const pO = { x: toPx(gizmoPoints.origin.x, SCREEN_WIDTH), y: toPx(gizmoPoints.origin.y, areaH) };
-    const pX = { x: toPx(gizmoPoints.x.x, SCREEN_WIDTH), y: toPx(gizmoPoints.x.y, areaH) };
-    const pY = { x: toPx(gizmoPoints.y.x, SCREEN_WIDTH), y: toPx(gizmoPoints.y.y, areaH) };
-    const pZ = { x: toPx(gizmoPoints.z.x, SCREEN_WIDTH), y: toPx(gizmoPoints.z.y, areaH) };
+    const pO = { x: toPx(gizmoPoints.origin.x, SCREEN_WIDTH), y: toPx(gizmoPoints.origin.y, areaHeight) };
+    const pX = { x: toPx(gizmoPoints.x.x, SCREEN_WIDTH), y: toPx(gizmoPoints.x.y, areaHeight) };
+    const pY = { x: toPx(gizmoPoints.y.x, SCREEN_WIDTH), y: toPx(gizmoPoints.y.y, areaHeight) };
+    const pZ = { x: toPx(gizmoPoints.z.x, SCREEN_WIDTH), y: toPx(gizmoPoints.z.y, areaHeight) };
 
     const pXY = { x: pX.x + (pY.x - pO.x), y: pX.y + (pY.y - pO.y) };
     const pXZ = { x: pX.x + (pZ.x - pO.x), y: pX.y + (pZ.y - pO.y) };
@@ -285,9 +287,9 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
     if (!visible) return null;
 
     return (
-        <Modal visible={visible} animationType="slide">
+        <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
             <View style={styles.container}>
-                <View style={styles.header}>
+                <View style={[styles.header, { height: 60 + insets.top, paddingTop: insets.top }]}>
                     <TouchableOpacity onPress={onClose} style={styles.iconBtn}><Icon name="close" size={28} color="#fff" /></TouchableOpacity>
                     <View style={styles.headerInfo}>
                         <Text style={styles.headerTitle}>ESCANER 3D — B{packageNumber}</Text>
@@ -350,9 +352,9 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
                 </View>
 
                 {magnifier.visible && (
-                    <View style={[styles.magnifierRoot, magnifier.x < SCREEN_WIDTH / 2 ? { left: undefined, right: 20 } : { left: 20, right: undefined }]}>
+                    <View style={[styles.magnifierRoot, { top: areaTop + 20 }, magnifier.x < SCREEN_WIDTH / 2 ? { left: undefined, right: 20 } : { left: 20, right: undefined }]}>
                         <View style={styles.magnifierBorder}>
-                            <Image source={{ uri: capturedImage }} style={[styles.magnifierImage, { left: -magnifier.x * 2 + 75, top: -(magnifier.y - 100) * 2 + 75 }]} resizeMode="contain" />
+                            <Image source={{ uri: capturedImage }} style={[styles.magnifierImage, { width: SCREEN_WIDTH * 2, height: areaHeight * 2, left: -magnifier.x * 2 + 75, top: -(magnifier.y - areaTop) * 2 + 75 }]} resizeMode="contain" />
                             <View style={styles.crosshairH} /><View style={styles.crosshairV} />
                         </View>
                         <Text style={styles.magnifierLabel}>{magnifier.pointKey.toUpperCase()}</Text>
@@ -405,7 +407,7 @@ const MeasurementScannerModal = ({ visible, onConfirm, onClose, packageNumber })
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#000' },
-    header: { height: 100, flexDirection: 'row', alignItems: 'center', paddingTop: 40, paddingHorizontal: 20, backgroundColor: '#0f172a' },
+    header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, backgroundColor: '#0f172a' },
     headerInfo: { flex: 1, alignItems: 'center' },
     headerTitle: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
     headerSub: { color: '#94a3b8', fontSize: 10, marginTop: 2, fontWeight: 'bold' },

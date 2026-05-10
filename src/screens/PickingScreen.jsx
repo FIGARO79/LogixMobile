@@ -595,7 +595,7 @@ const PickingScreen = ({ navigation }) => {
                     onClose={() => setMeasurementScannerOpen(false)}
                 />
 
-                <Modal visible={showReviewModal} transparent animationType="slide">
+                <Modal visible={showReviewModal} transparent animationType="slide" onRequestClose={() => setShowReviewModal(false)}>
                     <View style={styles.modalOverlay}>
                         <View style={[styles.modalContent, { maxHeight: '80%' }]}>
                             <View style={styles.modalHeaderRow}>
@@ -639,7 +639,10 @@ const PickingScreen = ({ navigation }) => {
                     </View>
                 </Modal>
 
-                <Modal visible={showQtyModal} transparent animationType="fade">
+                <Modal visible={showQtyModal} transparent animationType="fade" onRequestClose={() => {
+                    setShowQtyModal(false);
+                    setSelectedItem(null);
+                }}>
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
                             <View style={styles.qtyModalHeader}>
@@ -684,7 +687,7 @@ const PickingScreen = ({ navigation }) => {
                     </View>
                 </Modal>
 
-                <Modal visible={showDiffModal} transparent animationType="fade">
+                <Modal visible={showDiffModal} transparent animationType="fade" onRequestClose={() => setShowDiffModal(false)}>
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
                             <View style={styles.modalHeaderRow}>
@@ -715,7 +718,7 @@ const PickingScreen = ({ navigation }) => {
                     </View>
                 </Modal>
 
-                <Modal visible={showPackagesModal} transparent animationType="fade">
+                <Modal visible={showPackagesModal} transparent animationType="fade" onRequestClose={() => setShowPackagesModal(false)}>
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
                             <View style={styles.modalHeaderRow}>

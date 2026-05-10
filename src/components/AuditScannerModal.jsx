@@ -12,6 +12,7 @@ import {
     Platform,
     TextInput
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
     Camera,
     useCameraDevice,
@@ -24,6 +25,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, currentPackage }) => {
+    const insets = useSafeAreaInsets();
     const { hasPermission, requestPermission } = useCameraPermission();
     const [isFlashOn, setIsFlashOn] = useState(false);
     const [isActive, setIsActive] = useState(false);
@@ -197,7 +199,7 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                         </View>
                     )}
 
-                    <View style={styles.cameraOverlay}>
+                    <View style={[styles.cameraOverlay, { paddingTop: Math.max(20, insets.top) }]}>
                         <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
                             <Icon name="close" size={28} color="#fff" />
                         </TouchableOpacity>
@@ -306,7 +308,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: Platform.OS === 'ios' ? 50 : 20,
         paddingHorizontal: 20,
         zIndex: 10
     },
