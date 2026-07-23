@@ -191,6 +191,8 @@ const CyclicCount = () => {
     const renderItem = ({ item, index }) => {
         const abcStyle = getAbcBadgeStyle(item.abc_code);
         const isSaved = item.status === 'saved';
+        const additionalBins = item.additional_locations || item.additional_bins || item.aditionalBins || item.additional_bin || item.aditional_bins || '';
+
         return (
             <View style={[styles.itemCard, isSaved && styles.itemCardSaved, item.is_difference && styles.itemCardDiff]}>
                 <View style={styles.itemHeader}>
@@ -223,6 +225,20 @@ const CyclicCount = () => {
                         />
                     </View>
                 </View>
+                {Boolean(additionalBins && additionalBins.trim()) && (
+                    <View style={styles.additionalBinsContainer}>
+                        <Text style={styles.fieldLabel}>Ubicaciones Adicionales</Text>
+                        <View style={styles.additionalBinsRow}>
+                            {additionalBins.split(',').map((bin, bIdx) => (
+                                bin.trim() ? (
+                                    <View key={bIdx} style={styles.additionalBinBadge}>
+                                        <Text style={styles.additionalBinText}>{bin.trim()}</Text>
+                                    </View>
+                                ) : null
+                            ))}
+                        </View>
+                    </View>
+                )}
                 {isSaved && (
                     <View style={styles.savedBadge}>
                         <Icon name="check-circle" size={16} color="#16a34a" />
@@ -341,6 +357,10 @@ const styles = StyleSheet.create({
     qtyInputDiff: { borderColor: '#f87171', backgroundColor: '#fff1f2' },
     savedBadge: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
     savedText: { fontSize: 12, fontWeight: 'bold', color: '#16a34a' },
+    additionalBinsContainer: { marginTop: 8 },
+    additionalBinsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+    additionalBinBadge: { backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, borderWidth: 1, borderColor: '#cbd5e1' },
+    additionalBinText: { color: '#475569', fontSize: 12, fontWeight: '600', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     diffBanner: { backgroundColor: '#fff7ed', marginHorizontal: 12, marginBottom: 12, padding: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#ffedd5' },
     diffBannerIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#ffedd5', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
     diffBannerContent: { flex: 1 },

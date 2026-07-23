@@ -54,13 +54,31 @@ const SpotCheckScreen = ({ navigation }) => {
 
         setLoading(true);
         try {
-            const res = await client.get(`/api/spot_check/find/${encodeURIComponent(code)}`);
+            let res = await client.get(`/api/spot_check/find/${encodeURIComponent(code)}`);
+            let systemBin = res.data?.system_bin || res.data?.bin_location || res.data?.binLocation;
+            let additionalLocs = res.data?.additional_locations || res.data?.aditionalBins;
+
+            // Si no vinieron datos de ubicación desde spot_check, consultar API find_item
+            if (!systemBin) {
+                try {
+                    const fullRes = await client.get(`/api/find_item/${encodeURIComponent(code)}/NA`);
+                    if (fullRes.data) {
+                        systemBin = fullRes.data.binLocation || fullRes.data.bin_location;
+                        additionalLocs = fullRes.data.aditionalBins || fullRes.data.additional_locations;
+                    }
+                } catch (err) {
+                    console.log('No se obtuvo info extra de ubicación:', err);
+                }
+            }
+
             if (res.data) {
                 setItemData({
-                    item_code: res.data.item_code,
-                    description: res.data.description
+                    item_code: res.data.item_code || code,
+                    description: res.data.description || 'SIN DESCRIPCIÓN',
+                    system_bin: systemBin || 'N/A',
+                    additional_locations: additionalLocs || ''
                 });
-                setItemCode(res.data.item_code);
+                setItemCode(res.data.item_code || code);
                 Vibration.vibrate(70);
                 setTimeout(() => qtyRef.current?.focus(), 150);
             }
@@ -74,6 +92,61 @@ const SpotCheckScreen = ({ navigation }) => {
         }
     };
 
+    const getBinValidation = () => {
+        if (!itemData) return null;
+
+        const currentBin = (binLocation || '').trim().toUpperCase();
+        const systemBin = (itemData.system_bin || '').trim().toUpperCase();
+        const addBinsStr = (itemData.additional_locations || '').toUpperCase();
+        const addBinsList = addBinsStr.split(',').map(b => b.trim()).filter(Boolean);
+
+        if (!currentBin) {
+            return {
+                title: `Ubicación Asignada: ${systemBin || 'N/A'}`,
+                subtext: addBinsList.length > 0 ? `Ubicaciones adicionales: ${addBinsList.join(', ')}` : 'Escanee o ingrese un BIN para validar',
+                icon: 'map-marker-outline',
+                bgColor: '#f0f4f8',
+                borderColor: '#cbd5e1',
+                textColor: '#334155',
+                iconColor: '#0854a0',
+            };
+        }
+
+        if (systemBin && currentBin === systemBin) {
+            return {
+                title: '✓ Ubicación Correcta',
+                subtext: `Corresponde a la ubicación principal (${systemBin}).`,
+                icon: 'check-circle-outline',
+                bgColor: '#f0fdf4',
+                borderColor: '#86efac',
+                textColor: '#166534',
+                iconColor: '#16a34a',
+            };
+        }
+
+        if (addBinsList.includes(currentBin)) {
+            return {
+                title: 'ℹ Ubicación Adicional Registrada',
+                subtext: `Ubicación secundaria registrada. Principal: ${systemBin}.`,
+                icon: 'information-outline',
+                bgColor: '#eff6ff',
+                borderColor: '#93c5fd',
+                textColor: '#1e40af',
+                iconColor: '#2563eb',
+            };
+        }
+
+        return {
+            title: '⚠️ Ubicación Diferente (En otra ubicación)',
+            subtext: `Ubicación principal asignada: ${systemBin || 'N/A'}${addBinsList.length > 0 ? ` | Adicionales: ${addBinsList.join(', ')}` : ''}`,
+            icon: 'alert-circle-outline',
+            bgColor: '#fff7ed',
+            borderColor: '#fdba74',
+            textColor: '#9a3412',
+            iconColor: '#ea580c',
+        };
+    };
+
     const handleSave = async () => {
         if (!binLocation || !itemCode || !quantity || !itemData) {
             Alert.alert('Error', 'Complete todos los campos antes de registrar');
@@ -84,6 +157,7 @@ const SpotCheckScreen = ({ navigation }) => {
         try {
             await client.post('/api/spot_check/save', {
                 bin_location: binLocation.toUpperCase(),
+                system_bin: (itemData.system_bin || 'N/A').toUpperCase(),
                 item_code: itemData.item_code,
                 item_description: itemData.description,
                 quantity: parseInt(quantity, 10)
@@ -181,6 +255,26 @@ const SpotCheckScreen = ({ navigation }) => {
                             </Text>
                         </View>
 
+                        {itemData && (() => {
+                            const validation = getBinValidation();
+                            if (!validation) return null;
+                            return (
+                                <View style={[styles.validationBox, { backgroundColor: validation.bgColor, borderColor: validation.borderColor }]}>
+                                    <View style={styles.validationHeader}>
+                                        <Icon name={validation.icon} size={20} color={validation.iconColor} />
+                                        <Text style={[styles.validationTitle, { color: validation.textColor }]}>
+                                            {validation.title}
+                                        </Text>
+                                    </View>
+                                    {validation.subtext ? (
+                                        <Text style={[styles.validationSubtext, { color: validation.textColor }]}>
+                                            {validation.subtext}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                            );
+                        })()}
+
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>Cantidad</Text>
                             <View style={styles.qtyRow}>
@@ -221,19 +315,33 @@ const SpotCheckScreen = ({ navigation }) => {
                     {recentChecks.length > 0 && (
                         <View style={styles.recentSection}>
                             <Text style={styles.recentTitle}>HALLAZGOS RECIENTES</Text>
-                            {recentChecks.map((check) => (
-                                <View key={check.id} style={styles.checkItem}>
-                                    <View style={styles.checkMain}>
-                                        <Text style={styles.checkCode}>{check.item_code}</Text>
-                                        <Text style={styles.checkBin}>{check.bin_location}</Text>
-                                        <Text style={styles.checkUser} numberOfLines={1}>Por: {check.username}</Text>
+                            {recentChecks.map((check) => {
+                                const isMatch = check.system_bin && check.system_bin !== 'N/A' && check.bin_location === check.system_bin;
+                                return (
+                                    <View key={check.id} style={styles.checkItem}>
+                                        <View style={styles.checkMain}>
+                                            <Text style={styles.checkCode}>{check.item_code}</Text>
+                                            
+                                            <View style={styles.binsRow}>
+                                                <View style={[styles.binChip, isMatch ? styles.binChipMatch : styles.binChipFound]}>
+                                                    <Text style={styles.binTagLabel}>ENCONTRADO:</Text>
+                                                    <Text style={styles.binValueText}>{check.bin_location}</Text>
+                                                </View>
+                                                <View style={styles.binChipDefault}>
+                                                    <Text style={styles.binTagLabel}>DEFAULT:</Text>
+                                                    <Text style={styles.binValueTextDefault}>{check.system_bin || 'N/A'}</Text>
+                                                </View>
+                                            </View>
+
+                                            <Text style={styles.checkUser} numberOfLines={1}>Por: {check.username}</Text>
+                                        </View>
+                                        <View style={styles.checkSecondary}>
+                                            <Text style={styles.checkQty}>{check.quantity}</Text>
+                                            <Text style={styles.checkTime}>{new Date(check.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                                        </View>
                                     </View>
-                                    <View style={styles.checkSecondary}>
-                                        <Text style={styles.checkQty}>{check.quantity}</Text>
-                                        <Text style={styles.checkTime}>{new Date(check.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-                                    </View>
-                                </View>
-                            ))}
+                                );
+                            })}
                         </View>
                     )}
 
@@ -262,6 +370,10 @@ const styles = StyleSheet.create({
     descriptionBox: { backgroundColor: '#f0f4f8', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#d1d5db', marginBottom: 16 },
     descriptionLabel: { fontSize: 10, fontWeight: 'bold', color: '#64748b', marginBottom: 4, textTransform: 'uppercase' },
     descriptionText: { fontSize: 14, fontWeight: 'bold', color: '#0f172a' },
+    validationBox: { padding: 12, borderRadius: 8, borderWidth: 1, marginBottom: 16 },
+    validationHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    validationTitle: { fontSize: 13, fontWeight: 'bold', flex: 1 },
+    validationSubtext: { fontSize: 12, marginTop: 4, lineHeight: 16 },
     qtyRow: { flexDirection: 'row', alignItems: 'center' },
     qtyInput: { textAlign: 'center', fontSize: 20, fontWeight: 'bold' },
     saveButton: { backgroundColor: '#10b981', borderRadius: 8, height: 50, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', flex: 1 },
@@ -277,6 +389,14 @@ const styles = StyleSheet.create({
     checkMain: { flex: 1 },
     checkCode: { fontSize: 14, fontWeight: 'bold', color: '#0854a0' },
     checkBin: { fontSize: 12, color: '#64748b', marginTop: 2 },
+    binsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 4 },
+    binChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, gap: 4 },
+    binChipFound: { backgroundColor: '#fff7ed', borderColor: '#ffedd5' },
+    binChipMatch: { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' },
+    binChipDefault: { backgroundColor: '#f1f5f9', borderColor: '#e2e8f0' },
+    binTagLabel: { fontSize: 9, fontWeight: 'bold', color: '#64748b' },
+    binValueText: { fontSize: 11, fontWeight: 'bold', color: '#9a3412', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    binValueTextDefault: { fontSize: 11, fontWeight: 'bold', color: '#334155', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     checkUser: { fontSize: 9, color: '#94a3b8', marginTop: 2, textTransform: 'uppercase' },
     checkSecondary: { alignItems: 'flex-end' },
     checkQty: { fontSize: 18, fontWeight: 'bold', color: '#1e293b' },

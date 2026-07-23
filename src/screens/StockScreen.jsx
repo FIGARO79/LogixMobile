@@ -187,63 +187,92 @@ const StockScreen = ({ navigation }) => {
                                 <Text style={styles.fieldValue}>{itemData.description || '-'}</Text>
                             </View>
 
-                            <View style={styles.row}>
-                                <View style={styles.fieldHalf}>
-                                    <Text style={styles.fieldLabel}>Ubicación Principal</Text>
-                                    <View style={styles.locationBadge}>
-                                        <Text style={styles.locationText}>{itemData.binLocation || 'N/A'}</Text>
-                                    </View>
-                                </View>
-
-                                <View style={styles.fieldHalf}>
-                                    <Text style={styles.fieldLabel}>Stock Físico</Text>
-                                    <View style={styles.qtyBadge}>
-                                        <Text style={styles.qtyText}>{parseInt(itemData.physicalQty || 0)}</Text>
-                                    </View>
-                                </View>
-                            </View>
-
-                            {itemData.aditionalBins && (
-                                <View style={styles.field}>
-                                    <Text style={styles.fieldLabel}>Ubicaciones Adicionales</Text>
-                                    <View style={styles.additionalBinsRow}>
-                                        {itemData.aditionalBins.split(',').map((bin, index) => (
-                                            bin.trim() ? (
-                                                <View key={index} style={styles.additionalBinBadge}>
-                                                    <Text style={styles.additionalBinText}>{bin.trim()}</Text>
+                            {(() => {
+                                const frozenQty = parseInt(itemData.frozenQty ?? itemData.frozen_qty ?? itemData.frozen ?? 0, 10);
+                                return (
+                                    <>
+                                        <View style={styles.row}>
+                                            <View style={styles.fieldThird}>
+                                                <Text style={styles.fieldLabel} numberOfLines={1}>Ubicación</Text>
+                                                <View style={styles.locationBadge}>
+                                                    <Text style={styles.locationText} numberOfLines={1}>{itemData.binLocation || 'N/A'}</Text>
                                                 </View>
-                                            ) : null
-                                        ))}
-                                    </View>
-                                </View>
-                            )}
+                                            </View>
 
-                            <View style={styles.divider} />
+                                            <View style={styles.fieldThird}>
+                                                <Text style={styles.fieldLabel} numberOfLines={1}>Stock Físico</Text>
+                                                <View style={styles.qtyBadge}>
+                                                    <Text style={styles.qtyText}>{parseInt(itemData.physicalQty || 0, 10)}</Text>
+                                                </View>
+                                            </View>
 
-                            <View style={styles.detailsGrid}>
-                                <View style={styles.detailItem}>
-                                    <Text style={styles.detailLabel}>Peso (kg)</Text>
-                                    <Text style={styles.detailValue}>{itemData.weight || '-'}</Text>
-                                </View>
-                                <View style={styles.detailItem}>
-                                    <Text style={styles.detailLabel}>Última Recepción</Text>
-                                    <Text style={styles.detailValue}>{itemData.dateLastReceived || '-'}</Text>
-                                </View>
-                                <View style={styles.detailItem}>
-                                    <Text style={styles.detailLabel}>ABC Code</Text>
-                                    <Text style={styles.detailValue}>{itemData.itemType || '-'}</Text>
-                                </View>
-                                <View style={styles.detailItem}>
-                                    <Text style={styles.detailLabel}>SIC Code</Text>
-                                    <Text style={styles.detailValue}>{itemData.sicCode || '-'}</Text>
-                                </View>
-                                {itemData.supersededBy && (
-                                    <View style={styles.detailItem}>
-                                        <Text style={styles.detailLabel}>Reemplazado Por</Text>
-                                        <Text style={styles.detailValue}>{itemData.supersededBy}</Text>
-                                    </View>
-                                )}
-                            </View>
+                                            <View style={styles.fieldThird}>
+                                                <Text style={styles.fieldLabel} numberOfLines={1}>Cant. Frozen</Text>
+                                                <View style={[
+                                                    styles.frozenBadge,
+                                                    frozenQty > 0 && styles.frozenBadgeActive
+                                                ]}>
+                                                    <View style={styles.frozenRow}>
+                                                        <Icon 
+                                                            name="snowflake" 
+                                                            size={14} 
+                                                            color={frozenQty > 0 ? '#b45309' : '#0284c7'} 
+                                                        />
+                                                        <Text style={[
+                                                            styles.frozenText,
+                                                            frozenQty > 0 && styles.frozenTextActive
+                                                        ]}>
+                                                            {frozenQty}
+                                                        </Text>
+                                                    </View>
+                                                </View>
+                                            </View>
+                                        </View>
+
+                                        {itemData.aditionalBins && (
+                                            <View style={styles.field}>
+                                                <Text style={styles.fieldLabel}>Ubicaciones Adicionales</Text>
+                                                <View style={styles.additionalBinsRow}>
+                                                    {itemData.aditionalBins.split(',').map((bin, index) => (
+                                                        bin.trim() ? (
+                                                            <View key={index} style={styles.additionalBinBadge}>
+                                                                <Text style={styles.additionalBinText}>{bin.trim()}</Text>
+                                                            </View>
+                                                        ) : null
+                                                    ))}
+                                                </View>
+                                            </View>
+                                        )}
+
+                                        <View style={styles.divider} />
+
+                                        <View style={styles.detailsGrid}>
+                                            <View style={styles.detailItem}>
+                                                <Text style={styles.detailLabel}>Peso (kg)</Text>
+                                                <Text style={styles.detailValue}>{itemData.weight || '-'}</Text>
+                                            </View>
+                                            <View style={styles.detailItem}>
+                                                <Text style={styles.detailLabel}>Última Recepción</Text>
+                                                <Text style={styles.detailValue}>{itemData.dateLastReceived || '-'}</Text>
+                                            </View>
+                                            <View style={styles.detailItem}>
+                                                <Text style={styles.detailLabel}>ABC Code</Text>
+                                                <Text style={styles.detailValue}>{itemData.itemType || '-'}</Text>
+                                            </View>
+                                            <View style={styles.detailItem}>
+                                                <Text style={styles.detailLabel}>SIC Code</Text>
+                                                <Text style={styles.detailValue}>{itemData.sicCode || '-'}</Text>
+                                            </View>
+                                            {itemData.supersededBy && (
+                                                <View style={styles.detailItem}>
+                                                    <Text style={styles.detailLabel}>Reemplazado Por</Text>
+                                                    <Text style={styles.detailValue}>{itemData.supersededBy}</Text>
+                                                </View>
+                                            )}
+                                        </View>
+                                    </>
+                                );
+                            })()}
                         </View>
                     )}
 
@@ -437,34 +466,67 @@ const styles = StyleSheet.create({
     fieldHalf: {
         flex: 1,
     },
+    fieldThird: {
+        flex: 1,
+        minWidth: 0,
+    },
     locationBadge: {
         backgroundColor: '#f3f4f6',
-        paddingHorizontal: 12,
+        paddingHorizontal: 8,
         paddingVertical: 8,
         borderRadius: 6,
-        alignSelf: 'flex-start',
+        alignSelf: 'stretch',
         borderWidth: 1,
         borderColor: '#d1d5db',
+        alignItems: 'center',
     },
     locationText: {
         color: '#333',
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: 'bold',
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     qtyBadge: {
         backgroundColor: '#e8f4fc',
-        paddingHorizontal: 12,
+        paddingHorizontal: 8,
         paddingVertical: 8,
         borderRadius: 6,
-        alignSelf: 'flex-start',
+        alignSelf: 'stretch',
         borderWidth: 1,
         borderColor: '#0854a0',
+        alignItems: 'center',
     },
     qtyText: {
         color: '#0854a0',
-        fontSize: 20,
+        fontSize: 18,
         fontWeight: 'bold',
+    },
+    frozenBadge: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 8,
+        paddingVertical: 8,
+        borderRadius: 6,
+        alignSelf: 'stretch',
+        borderWidth: 1,
+        borderColor: '#0284c7',
+        alignItems: 'center',
+    },
+    frozenBadgeActive: {
+        backgroundColor: '#fef3c7',
+        borderColor: '#d97706',
+    },
+    frozenRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    frozenText: {
+        color: '#0369a1',
+        fontSize: 18,
+        fontWeight: 'bold',
+    },
+    frozenTextActive: {
+        color: '#b45309',
     },
     additionalBinsRow: {
         flexDirection: 'row',
