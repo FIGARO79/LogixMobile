@@ -473,10 +473,10 @@ const styles = StyleSheet.create({
     rowCentered: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     inputGroup: { marginBottom: 8 },
     inputLabel: { fontSize: 11, fontWeight: '600', color: '#666', marginBottom: 4 },
-    input: { backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingVertical: 12, paddingHorizontal: 15, fontSize: 18, color: '#000' },
+    input: { height: 45, backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 10, fontSize: 18, color: '#000' },
     inputDisabled: { backgroundColor: '#e9ecef', color: '#6c757d' },
     monoText: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    iconButton: { backgroundColor: '#354a5f', width: 56, height: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    iconButton: { backgroundColor: '#354a5f', width: 45, height: 45, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
     searchButton: { backgroundColor: '#0854a0' },
     itemDetailsCompact: {
         backgroundColor: '#f1f5f9',
