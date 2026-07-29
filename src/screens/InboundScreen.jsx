@@ -57,6 +57,8 @@ const InboundScreen = ({ navigation }) => {
     // Integración de escaneo por hardware (Zebra)
     useDataWedge(handleScan);
 
+    const importRefInputRef = useRef(null);
+    const waybillRef = useRef(null);
     const quantityRef = useRef(null);
     const itemCodeRef = useRef(null);
 
@@ -106,8 +108,13 @@ const InboundScreen = ({ navigation }) => {
             const params = type === 'waybill' ? `waybill=${encodeURIComponent(value)}` : `import_ref=${encodeURIComponent(value)}`;
             const res = await client.get(`/api/inbound/lookup_reference?${params}`);
             const data = res.data;
-            if (data.waybill && !waybill) setWaybill(data.waybill);
-            if (data.import_ref && !importRef) setImportRef(data.import_ref);
+            if (type === 'waybill') {
+                if (data.import_ref) setImportRef(data.import_ref);
+                if (data.waybill && !waybill) setWaybill(data.waybill);
+            } else {
+                if (data.waybill) setWaybill(data.waybill);
+                if (data.import_ref && !importRef) setImportRef(data.import_ref);
+            }
         } catch (e) {
             console.error('Error lookup', e);
         }
@@ -285,10 +292,16 @@ const InboundScreen = ({ navigation }) => {
                         <View style={[styles.inputGroup, { flex: 1 }]}>
                             <Text style={styles.inputLabel}>Import Reference</Text>
                             <TextInput
+                                ref={importRefInputRef}
                                 style={[styles.input, editId && styles.inputDisabled, styles.monoText]}
                                 value={importRef}
                                 onChangeText={t => setImportRef(t.toUpperCase())}
                                 onBlur={() => handleLookupReference('import_ref', importRef)}
+                                onSubmitEditing={() => {
+                                    handleLookupReference('import_ref', importRef);
+                                    waybillRef.current?.focus();
+                                }}
+                                returnKeyType="next"
                                 placeholder=""
                                 editable={!editId}
                                 keyboardType="numeric"
@@ -298,10 +311,16 @@ const InboundScreen = ({ navigation }) => {
                         <View style={[styles.inputGroup, { flex: 1 }]}>
                             <Text style={styles.inputLabel}>Waybill</Text>
                             <TextInput
+                                ref={waybillRef}
                                 style={[styles.input, styles.monoText]}
                                 value={waybill}
                                 onChangeText={t => setWaybill(t.toUpperCase())}
                                 onBlur={() => handleLookupReference('waybill', waybill)}
+                                onSubmitEditing={() => {
+                                    handleLookupReference('waybill', waybill);
+                                    itemCodeRef.current?.focus();
+                                }}
+                                returnKeyType="next"
                                 placeholder=""
                                 blurOnSubmit={false}
                                 keyboardType="default"
