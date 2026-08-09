@@ -9,8 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import CyclicCount from '../components/CyclicCount';
 import ManualCount from '../components/ManualCount';
 
-const CountsScreen = () => {
-    const [activeTab, setActiveTab] = useState('cyclic');
+const CountsScreen = ({ route }) => {
+    const [activeTab, setActiveTab] = useState(route?.params?.initialTab || 'cyclic');
 
     return (
         <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
@@ -20,7 +20,7 @@ const CountsScreen = () => {
                     onPress={() => setActiveTab('cyclic')}
                 >
                     <Text style={[styles.tabText, activeTab === 'cyclic' && styles.activeTabText]}>
-                        CONTEO CÍCLICO
+                        CÍCLICO
                     </Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
@@ -28,13 +28,14 @@ const CountsScreen = () => {
                     onPress={() => setActiveTab('manual')}
                 >
                     <Text style={[styles.tabText, activeTab === 'manual' && styles.activeTabText]}>
-                        CONTEO MANUAL
+                        MANUAL
                     </Text>
                 </TouchableOpacity>
             </View>
 
             <View style={styles.content}>
-                {activeTab === 'cyclic' ? <CyclicCount /> : <ManualCount />}
+                {activeTab === 'cyclic' && <CyclicCount />}
+                {activeTab === 'manual' && <ManualCount />}
             </View>
         </SafeAreaView>
     );

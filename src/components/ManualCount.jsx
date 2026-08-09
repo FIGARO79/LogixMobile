@@ -32,7 +32,7 @@ const ManualCount = () => {
     const itemRef = useRef(null);
     const qtyRef = useRef(null);
 
-    useDataWedge((code) => handleScan(code));
+    useDataWedge((code, parsed) => handleScan(code, parsed));
 
     useEffect(() => {
         fetchRecentAudits();

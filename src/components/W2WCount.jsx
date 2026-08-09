@@ -1,0 +1,820 @@
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+    View,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    StyleSheet,
+    ActivityIndicator,
+    Alert,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    Vibration
+} from 'react-native';
+import client from '../api/client';
+import ScannerModal from './ScannerModal';
+import useDataWedge from '../hooks/useDataWedge';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+
+const W2WCount = () => {
+    // Stage & Session Info
+    const [summaryInfo, setSummaryInfo] = useState(null);
+    const [stage, setStage] = useState(1); // 1: Conteo Gral, 2: Reconteo, 3: Conciliación
+    const [activeSessionId, setActiveSessionId] = useState(1);
+    const [loadingSummary, setLoadingSummary] = useState(false);
+
+    // Form Capture State
+    const [countedLocation, setCountedLocation] = useState('');
+    const [itemCode, setItemCode] = useState('');
+    const [description, setDescription] = useState('');
+    const [binSys, setBinSys] = useState('');
+    const [countedQty, setCountedQty] = useState('');
+    const [itemData, setItemData] = useState(null);
+    const [loadingItem, setLoadingItem] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [recentCounts, setRecentCounts] = useState([]);
+
+    // Stage 2 Recounts List
+    const [recountItems, setRecountItems] = useState([]);
+    const [loadingRecounts, setLoadingRecounts] = useState(false);
+    const [showRecountList, setShowRecountList] = useState(false);
+
+    // Hardware & Camera Scanner
+    const [scannerOpen, setScannerOpen] = useState(false);
+    const [scanTarget, setScanTarget] = useState(null); // 'location' | 'item'
+
+    // Refs
+    const locationInputRef = useRef(null);
+    const itemInputRef = useRef(null);
+    const qtyInputRef = useRef(null);
+
+    // Zebra DataWedge Hardware Scanner Listener
+    useDataWedge((code, parsed) => handleScanResult(code, parsed));
+
+    // Fetch Summary & Session Info
+    const fetchSummary = useCallback(async () => {
+        setLoadingSummary(true);
+        try {
+            const res = await client.get('/api/admin/inventory/summary');
+            if (res.data) {
+                setSummaryInfo(res.data.stats || null);
+                setStage(res.data.stage ?? 1);
+                if (res.data.stats?.session_id) {
+                    setActiveSessionId(res.data.stats.session_id);
+                }
+            }
+        } catch (e) {
+            console.error('Error al obtener resumen W2W:', e);
+        } finally {
+            setLoadingSummary(false);
+        }
+    }, []);
+
+    // Fetch Stage 2 Recount List
+    const fetchRecounts = useCallback(async () => {
+        setLoadingRecounts(true);
+        try {
+            const res = await client.get('/api/recount_list/active');
+            if (res.data && res.data.items) {
+                setRecountItems(res.data.items);
+            }
+        } catch (e) {
+            console.error('Error al cargar lista de reconteos:', e);
+        } finally {
+            setLoadingRecounts(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchSummary();
+    }, [fetchSummary]);
+
+    useEffect(() => {
+        if (stage === 2) {
+            fetchRecounts();
+        }
+    }, [stage, fetchRecounts]);
+
+    // Handle Item Search
+    const handleSearchItem = async (codeToSearch) => {
+        const code = (codeToSearch || itemCode || '').trim().toUpperCase();
+        if (!code) return;
+
+        setLoadingItem(true);
+        try {
+            const res = await client.get(`/api/get_item_for_counting/${encodeURIComponent(code)}`);
+            if (res.data) {
+                setItemCode(res.data.item_code);
+                setDescription(res.data.description || 'N/A');
+                setBinSys(res.data.bin_location || 'N/A');
+                setItemData(res.data);
+                Vibration.vibrate(70);
+                setTimeout(() => qtyInputRef.current?.focus(), 150);
+            }
+        } catch (e) {
+            console.error('Error buscando artículo:', e);
+            Vibration.vibrate([0, 150, 100, 150]);
+            Alert.alert('Aviso', 'Ítem no hallado en catálogo local. Admitido como hallazgo W2W.');
+            setItemData({
+                item_code: code,
+                description: 'HALLAZGO (SIN REGISTRO EN MAESTRO)',
+                bin_location: 'N/A',
+                system_qty: 0,
+                in_master: false
+            });
+            setDescription('HALLAZGO (SIN REGISTRO EN MAESTRO)');
+            setBinSys('N/A');
+            setTimeout(() => qtyInputRef.current?.focus(), 150);
+        } finally {
+            setLoadingItem(false);
+        }
+    };
+
+    // Handle Hardware & Camera Scan Result
+    const handleScanResult = (scannedCode, parsedData) => {
+        setScannerOpen(false);
+        if (!scannedCode) return;
+        const clean = scannedCode.trim().toUpperCase();
+
+        if (scanTarget === 'location' || (!countedLocation && !scanTarget)) {
+            setCountedLocation(clean);
+            Vibration.vibrate(70);
+            setTimeout(() => itemInputRef.current?.focus(), 150);
+        } else {
+            setItemCode(clean);
+            handleSearchItem(clean);
+            if (parsedData?.quantity) {
+                setCountedQty(String(parsedData.quantity));
+            }
+        }
+        setScanTarget(null);
+    };
+
+    // Save W2W Physical Count
+    const handleSaveCount = async () => {
+        const locClean = countedLocation.trim().toUpperCase();
+        const codeClean = itemCode.trim().toUpperCase();
+        const qtyNum = parseInt(countedQty, 10);
+
+        if (!locClean) {
+            Alert.alert('Validación', 'Por favor ingrese la ubicación física contada.');
+            locationInputRef.current?.focus();
+            return;
+        }
+
+        if (!codeClean) {
+            Alert.alert('Validación', 'Por favor escanee o ingrese el SKU del producto.');
+            itemInputRef.current?.focus();
+            return;
+        }
+
+        if (isNaN(qtyNum) || qtyNum < 0) {
+            Alert.alert('Validación', 'Ingrese una cantidad entera válida (>= 0).');
+            qtyInputRef.current?.focus();
+            return;
+        }
+
+        setIsSaving(true);
+        const payload = {
+            session_id: activeSessionId || 1,
+            item_code: codeClean,
+            counted_qty: qtyNum,
+            counted_location: locClean,
+            description: description || 'N/A',
+            bin_location_system: binSys || 'N/A',
+            timestamp: new Date().toISOString()
+        };
+
+        try {
+            const res = await client.post('/api/w2w/save_count', payload);
+            if (res.status === 200 || res.status === 201) {
+                Vibration.vibrate([0, 100, 50, 100]);
+                
+                // Add to recent list
+                setRecentCounts(prev => [{
+                    id: Date.now(),
+                    item_code: codeClean,
+                    counted_location: locClean,
+                    counted_qty: qtyNum,
+                    description: description || 'N/A',
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                }, ...prev.slice(0, 9)]);
+
+                // Reset product & quantity while keeping BIN for fast consecutive scanning
+                setItemCode('');
+                setDescription('');
+                setBinSys('');
+                setItemData(null);
+                setCountedQty('');
+                setTimeout(() => itemInputRef.current?.focus(), 150);
+
+                fetchSummary();
+                if (stage === 2) fetchRecounts();
+            }
+        } catch (e) {
+            console.error('Error guardando conteo W2W:', e);
+            Vibration.vibrate([0, 200, 100, 200]);
+            const msg = e.response?.data?.detail || 'No se pudo registrar el conteo W2W.';
+            Alert.alert('Error al Guardar', msg);
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    // Quick quantity modifier buttons
+    const adjustQty = (amount) => {
+        const current = parseInt(countedQty || 0, 10);
+        const next = Math.max(0, current + amount);
+        setCountedQty(String(next));
+    };
+
+    // Select Recount Item (Stage 2)
+    const selectRecountItem = (item) => {
+        if (item.bin_location && item.bin_location !== 'N/A') {
+            setCountedLocation(item.bin_location);
+        }
+        setItemCode(item.item_code);
+        handleSearchItem(item.item_code);
+        setShowRecountList(false);
+    };
+
+    return (
+        <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.container}
+        >
+            <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+                {/* Header Banner Active Stage */}
+                <View style={styles.stageHeader}>
+                    <View style={styles.stageTitleRow}>
+                        <Icon name="warehouse" size={22} color="#0284c7" />
+                        <Text style={styles.stageTitleText}>INVENTARIO WALL-TO-WALL</Text>
+                        <View style={[
+                            styles.badge,
+                            stage === 1 ? styles.badgeStage1 : stage === 2 ? styles.badgeStage2 : styles.badgeStage3
+                        ]}>
+                            <Text style={styles.badgeText}>
+                                {stage === 1 ? 'ETAPA 1: CONTEO' : stage === 2 ? 'ETAPA 2: RECONTEO' : 'ETAPA 3: CONCILIACIÓN'}
+                            </Text>
+                        </View>
+                    </View>
+
+                    {summaryInfo && (
+                        <View style={styles.statsRow}>
+                            <View style={styles.statItem}>
+                                <Text style={styles.statLabel}>REGISTROS</Text>
+                                <Text style={styles.statValue}>{summaryInfo.total_counts ?? 0}</Text>
+                            </View>
+                            <View style={styles.statItem}>
+                                <Text style={styles.statLabel}>SKUS</Text>
+                                <Text style={styles.statValue}>{summaryInfo.unique_items ?? 0}</Text>
+                            </View>
+                            <View style={styles.statItem}>
+                                <Text style={styles.statLabel}>UBICACIONES</Text>
+                                <Text style={styles.statValue}>{summaryInfo.unique_locations ?? 0}</Text>
+                            </View>
+                            <View style={styles.statItem}>
+                                <Text style={styles.statLabel}>COBERTURA</Text>
+                                <Text style={[styles.statValue, { color: '#0284c7' }]}>{summaryInfo.coverage_percent ?? 0}%</Text>
+                            </View>
+                        </View>
+                    )}
+                </View>
+
+                {/* Banner de alerta para Reconteos (Etapa 2) */}
+                {stage === 2 && (
+                    <TouchableOpacity
+                        style={styles.recountBanner}
+                        onPress={() => setShowRecountList(!showRecountList)}
+                    >
+                        <Icon name="clipboard-alert-outline" size={22} color="#b45309" />
+                        <View style={{ flex: 1, marginLeft: 8 }}>
+                            <Text style={styles.recountBannerTitle}>
+                                Reconteos Pendientes ({recountItems.length})
+                            </Text>
+                            <Text style={styles.recountBannerSub}>
+                                Toca para ver la lista de SKUs a verificar en Etapa 2
+                            </Text>
+                        </View>
+                        <Icon name={showRecountList ? 'chevron-up' : 'chevron-down'} size={24} color="#b45309" />
+                    </TouchableOpacity>
+                )}
+
+                {/* Lista Desplegable de Reconteos (Etapa 2) */}
+                {stage === 2 && showRecountList && (
+                    <View style={styles.recountListContainer}>
+                        {loadingRecounts ? (
+                            <ActivityIndicator size="small" color="#b45309" style={{ padding: 12 }} />
+                        ) : recountItems.length === 0 ? (
+                            <Text style={styles.emptyRecountText}>No hay reconteos pendientes en su zona.</Text>
+                        ) : (
+                            recountItems.slice(0, 15).map((r, idx) => (
+                                <TouchableOpacity
+                                    key={idx}
+                                    style={styles.recountRow}
+                                    onPress={() => selectRecountItem(r)}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.recountSku}>{r.item_code}</Text>
+                                        <Text style={styles.recountDesc} numberOfLines={1}>{r.description}</Text>
+                                    </View>
+                                    <View style={styles.recountBinBadge}>
+                                        <Text style={styles.recountBinText}>{r.bin_location || 'N/A'}</Text>
+                                    </View>
+                                </TouchableOpacity>
+                            ))
+                        )}
+                    </View>
+                )}
+
+                {/* Formulario de Captura Físico W2W */}
+                <View style={styles.card}>
+                    {/* 1. Ubicación Física (BIN) */}
+                    <View style={styles.inputGroup}>
+                        <Text style={styles.label}>1. UBICACIÓN FÍSICA (BIN) *</Text>
+                        <View style={styles.inputRow}>
+                            <TextInput
+                                ref={locationInputRef}
+                                style={styles.inputBin}
+                                value={countedLocation}
+                                onChangeText={(val) => setCountedLocation(val.toUpperCase())}
+                                placeholder="Ej: A-01-02-A"
+                                autoCapitalize="characters"
+                                onSubmitEditing={() => itemInputRef.current?.focus()}
+                            />
+                            <TouchableOpacity
+                                style={styles.scanBtn}
+                                onPress={() => { setScanTarget('location'); setScannerOpen(true); }}
+                            >
+                                <Icon name="barcode-scan" size={22} color="#fff" />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    {/* 2. Código de Producto (SKU / EAN) */}
+                    <View style={styles.inputGroup}>
+                        <Text style={styles.label}>2. CÓDIGO PRODUCTO (SKU / EAN) *</Text>
+                        <View style={styles.inputRow}>
+                            <TextInput
+                                ref={itemInputRef}
+                                style={styles.inputSku}
+                                value={itemCode}
+                                onChangeText={(val) => setItemCode(val.toUpperCase())}
+                                placeholder="Escanee o ingrese SKU"
+                                autoCapitalize="characters"
+                                onSubmitEditing={() => handleSearchItem()}
+                            />
+                            <TouchableOpacity
+                                style={styles.searchBtn}
+                                onPress={() => handleSearchItem()}
+                                disabled={loadingItem}
+                            >
+                                {loadingItem ? (
+                                    <ActivityIndicator size="small" color="#fff" />
+                                ) : (
+                                    <Icon name="magnify" size={22} color="#fff" />
+                                )}
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.scanBtn}
+                                onPress={() => { setScanTarget('item'); setScannerOpen(true); }}
+                            >
+                                <Icon name="camera" size={22} color="#fff" />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    {/* Ficha de Información del Ítem */}
+                    {itemData && (
+                        <View style={styles.itemInfoCard}>
+                            <View style={styles.itemInfoRow}>
+                                <Text style={styles.itemInfoCode}>{itemData.item_code}</Text>
+                                <View style={[styles.itemTag, itemData.in_master !== false ? styles.tagMaster : styles.tagFound]}>
+                                    <Text style={styles.tagText}>
+                                        {itemData.in_master !== false ? 'CATALOGADO' : 'HALLAZGO'}
+                                    </Text>
+                                </View>
+                            </View>
+                            <Text style={styles.itemInfoDesc} numberOfLines={2}>{description}</Text>
+                            <View style={styles.itemMetaRow}>
+                                <Text style={styles.itemMetaText}>BIN Sistema: <Text style={styles.metaBold}>{binSys}</Text></Text>
+                                <Text style={styles.itemMetaText}>Stock Teórico: <Text style={styles.metaBold}>{itemData.system_qty ?? 0} uds</Text></Text>
+                            </View>
+                        </View>
+                    )}
+
+                    {/* 3. Cantidad Contada */}
+                    <View style={styles.inputGroup}>
+                        <Text style={styles.label}>3. CANTIDAD FÍSICA CONTADA *</Text>
+                        <View style={styles.qtyContainer}>
+                            <TextInput
+                                ref={qtyInputRef}
+                                style={styles.inputQty}
+                                value={countedQty}
+                                onChangeText={setCountedQty}
+                                placeholder="0"
+                                keyboardType="number-pad"
+                            />
+                        </View>
+                    </View>
+
+                    {/* Botón de Enviar Conteo W2W */}
+                    <TouchableOpacity
+                        style={[styles.saveButton, isSaving && styles.saveButtonDisabled]}
+                        onPress={handleSaveCount}
+                        disabled={isSaving}
+                    >
+                        {isSaving ? (
+                            <ActivityIndicator size="small" color="#fff" />
+                        ) : (
+                            <>
+                                <Icon name="check-circle-outline" size={22} color="#fff" />
+                                <Text style={styles.saveButtonText}>REGISTRAR CONTEO W2W</Text>
+                            </>
+                        )}
+                    </TouchableOpacity>
+                </View>
+
+                {/* Historial Reciente de la Sesión Móvil */}
+                {recentCounts.length > 0 && (
+                    <View style={styles.historyCard}>
+                        <Text style={styles.historyTitle}>Últimos Registros Guardados ({recentCounts.length})</Text>
+                        {recentCounts.map((c) => (
+                            <View key={c.id} style={styles.historyRow}>
+                                <View style={{ flex: 1 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                        <Text style={styles.historySku}>{c.item_code}</Text>
+                                        <View style={styles.historyLocationBadge}>
+                                            <Text style={styles.historyLocationText}>{c.counted_location}</Text>
+                                        </View>
+                                    </View>
+                                    <Text style={styles.historyDesc} numberOfLines={1}>{c.description}</Text>
+                                </View>
+                                <View style={{ alignItems: 'flex-end' }}>
+                                    <Text style={styles.historyQty}>{c.counted_qty} uds</Text>
+                                    <Text style={styles.historyTime}>{c.time}</Text>
+                                </View>
+                            </View>
+                        ))}
+                    </View>
+                )}
+            </ScrollView>
+
+            {/* Scanner Camera Modal */}
+            <ScannerModal
+                visible={scannerOpen}
+                onScan={handleScanResult}
+                onClose={() => setScannerOpen(false)}
+            />
+        </KeyboardAvoidingView>
+    );
+};
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#f8fafc',
+    },
+    scrollContent: {
+        padding: 14,
+        paddingBottom: 30,
+    },
+    stageHeader: {
+        backgroundColor: '#ffffff',
+        borderRadius: 12,
+        padding: 14,
+        marginBottom: 12,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        elevation: 2,
+    },
+    stageTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    stageTitleText: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#0f172a',
+        letterSpacing: 0.3,
+        flex: 1,
+        marginLeft: 6,
+    },
+    badge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    badgeStage1: { backgroundColor: '#e0f2fe' },
+    badgeStage2: { backgroundColor: '#fef3c7' },
+    badgeStage3: { backgroundColor: '#dcfce7' },
+    badgeText: {
+        fontSize: 10,
+        fontWeight: 'bold',
+        color: '#0369a1',
+    },
+    statsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f9',
+        paddingTop: 10,
+    },
+    statItem: {
+        alignItems: 'center',
+    },
+    statLabel: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#64748b',
+    },
+    statValue: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#0f172a',
+        marginTop: 2,
+    },
+    recountBanner: {
+        backgroundColor: '#fffbeb',
+        borderWidth: 1,
+        borderColor: '#fde68a',
+        borderRadius: 10,
+        padding: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    recountBannerTitle: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#92400e',
+    },
+    recountBannerSub: {
+        fontSize: 11,
+        color: '#b45309',
+    },
+    recountListContainer: {
+        backgroundColor: '#ffffff',
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#fde68a',
+        padding: 8,
+        marginBottom: 12,
+    },
+    emptyRecountText: {
+        fontSize: 12,
+        color: '#78350f',
+        textAlign: 'center',
+        padding: 10,
+    },
+    recountRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#fef3c7',
+    },
+    recountSku: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#0f172a',
+    },
+    recountDesc: {
+        fontSize: 11,
+        color: '#64748b',
+    },
+    recountBinBadge: {
+        backgroundColor: '#fef3c7',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    recountBinText: {
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: '#92400e',
+    },
+    card: {
+        backgroundColor: '#ffffff',
+        borderRadius: 12,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        elevation: 2,
+    },
+    inputGroup: {
+        marginBottom: 14,
+    },
+    label: {
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: '#475569',
+        marginBottom: 6,
+        letterSpacing: 0.3,
+    },
+    inputRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    inputBin: {
+        flex: 1,
+        backgroundColor: '#f8fafc',
+        borderWidth: 1.5,
+        borderColor: '#cbd5e1',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 15,
+        fontWeight: 'bold',
+        color: '#0f172a',
+    },
+    inputSku: {
+        flex: 1,
+        backgroundColor: '#f8fafc',
+        borderWidth: 1.5,
+        borderColor: '#cbd5e1',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 15,
+        fontWeight: 'bold',
+        color: '#0f172a',
+    },
+    scanBtn: {
+        backgroundColor: '#1e293b',
+        paddingHorizontal: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRadius: 8,
+    },
+    searchBtn: {
+        backgroundColor: '#0284c7',
+        paddingHorizontal: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRadius: 8,
+    },
+    itemInfoCard: {
+        backgroundColor: '#f0f9ff',
+        borderWidth: 1,
+        borderColor: '#bae6fd',
+        borderRadius: 8,
+        padding: 12,
+        marginBottom: 14,
+    },
+    itemInfoRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 4,
+    },
+    itemInfoCode: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#0369a1',
+    },
+    itemTag: {
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    tagMaster: { backgroundColor: '#dcfce7' },
+    tagFound: { backgroundColor: '#fef3c7' },
+    tagText: {
+        fontSize: 9,
+        fontWeight: 'bold',
+        color: '#15803d',
+    },
+    itemInfoDesc: {
+        fontSize: 12,
+        color: '#334155',
+        fontWeight: '500',
+        marginBottom: 6,
+    },
+    itemMetaRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        borderTopWidth: 1,
+        borderTopColor: '#e0f2fe',
+        paddingTop: 6,
+    },
+    itemMetaText: {
+        fontSize: 11,
+        color: '#0369a1',
+    },
+    metaBold: {
+        fontWeight: 'bold',
+    },
+    qtyContainer: {
+        gap: 10,
+    },
+    inputQty: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 2,
+        borderColor: '#0284c7',
+        borderRadius: 8,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        fontSize: 22,
+        fontWeight: 'bold',
+        color: '#0f172a',
+        textAlign: 'center',
+    },
+    quickQtyRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    quickQtyBtn: {
+        flex: 1,
+        backgroundColor: '#f1f5f9',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        paddingVertical: 8,
+        borderRadius: 6,
+        alignItems: 'center',
+    },
+    quickQtyText: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#334155',
+    },
+    saveButton: {
+        backgroundColor: '#0284c7',
+        paddingVertical: 14,
+        borderRadius: 10,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 6,
+        elevation: 2,
+    },
+    saveButtonDisabled: {
+        backgroundColor: '#94a3b8',
+    },
+    saveButtonText: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#ffffff',
+        letterSpacing: 0.5,
+    },
+    historyCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 12,
+        padding: 14,
+        marginTop: 14,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    historyTitle: {
+        fontSize: 12,
+        fontWeight: 'bold',
+        color: '#475569',
+        marginBottom: 10,
+        textTransform: 'uppercase',
+    },
+    historyRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f9',
+    },
+    historySku: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#0f172a',
+    },
+    historyLocationBadge: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    historyLocationText: {
+        fontSize: 10,
+        fontWeight: 'bold',
+        color: '#0369a1',
+    },
+    historyDesc: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    historyQty: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#0284c7',
+    },
+    historyTime: {
+        fontSize: 10,
+        color: '#94a3b8',
+    },
+});
+
+export default W2WCount;

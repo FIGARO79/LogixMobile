@@ -19,6 +19,7 @@ import {
     useCameraFormat
 } from 'react-native-vision-camera';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { parseBarcode } from '../utils/barcodeParser';
 
 const ScannerModal = ({ visible, onScan, onClose }) => {
     const insets = useSafeAreaInsets();
@@ -93,7 +94,7 @@ const ScannerModal = ({ visible, onScan, onClose }) => {
     });
 
     const codeScanner = useCodeScanner({
-        codeTypes: ['code-128', 'ean-13', 'qr', 'code-39', 'upc-a'],
+        codeTypes: ['code-128', 'ean-13', 'qr', 'code-39', 'upc-a', 'data-matrix', 'pdf-417'],
         onCodeScanned: (codes) => {
             const now = Date.now();
             if (now - lastScanTime.current < 2000) return;
@@ -102,7 +103,8 @@ const ScannerModal = ({ visible, onScan, onClose }) => {
                 lastScanTime.current = now;
                 console.log('[Scanner] Lectura exitosa:', codes[0].value);
                 Vibration.vibrate(100);
-                onScan(codes[0].value);
+                const parsed = parseBarcode(codes[0].value);
+                onScan(parsed.itemCode, parsed);
             }
         },
     });

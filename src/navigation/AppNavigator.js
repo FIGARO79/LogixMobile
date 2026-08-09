@@ -7,6 +7,7 @@ import DashboardScreen from '../screens/DashboardScreen';
 import StockScreen from '../screens/StockScreen';
 import SpotCheckScreen from '../screens/SpotCheckScreen';
 import CountsScreen from '../screens/CountsScreen';
+import W2WScreen from '../screens/W2WScreen';
 import PickingScreen from '../screens/PickingScreen';
 import InboundScreen from '../screens/InboundScreen';
 import SyncStatusHeader from '../components/SyncStatusHeader';
@@ -56,6 +57,7 @@ const AppNavigator = () => {
                         <Stack.Screen name="Stock" component={StockScreen} options={{ title: 'Inventario' }} />
                         <Stack.Screen name="SpotCheck" component={SpotCheckScreen} options={{ title: 'Spot Check', headerShown: false }} />
                         <Stack.Screen name="Counts" component={CountsScreen} options={{ title: 'Conteos' }} />
+                        <Stack.Screen name="W2W" component={W2WScreen} options={{ title: 'Conteo W2W' }} />
                         <Stack.Screen name="Picking" component={PickingScreen} options={{ title: 'Picking' }} />
                         <Stack.Screen name="Inbound" component={InboundScreen} options={{ title: 'Entradas' }} />
                     </>

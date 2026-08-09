@@ -21,6 +21,7 @@ import {
     useCameraFormat
 } from 'react-native-vision-camera';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { parseBarcode } from '../utils/barcodeParser';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -59,18 +60,19 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
     }, [visible, hasPermission, requestPermission]);
 
     const codeScanner = useCodeScanner({
-        codeTypes: ['code-128', 'ean-13', 'qr', 'code-39', 'upc-a'],
+        codeTypes: ['code-128', 'ean-13', 'qr', 'code-39', 'upc-a', 'data-matrix', 'pdf-417'],
         onCodeScanned: (codes) => {
             const now = Date.now();
             if (now - lastScanTime.current < 1500) return;
 
             if (codes.length > 0 && codes[0].value) {
-                const code = codes[0].value.trim().toUpperCase();
+                const parsed = parseBarcode(codes[0].value);
+                const code = parsed.itemCode.toUpperCase();
                 lastScanTime.current = now;
 
                 Vibration.vibrate(100);
 
-                const item = orderItems.find(i => i.code === code);
+                const item = orderItems.find(i => i.code === code || i.code === parsed.rawItemCode);
 
                 if (item) {
                     setScannedHistory(prev => {
@@ -85,7 +87,7 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                     });
                 }
 
-                onScan(code);
+                onScan(code, parsed);
             }
         },
     });

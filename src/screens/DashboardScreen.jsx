@@ -5,51 +5,66 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 const allModules = [
     { id: 'inbound', title: 'Inbound', desc: 'Gestión de Entradas', screen: 'Inbound', permission: 'inbound' },
-    { id: 'counts', title: 'Conteos', desc: 'Cíclico y Manual', screen: 'Counts', permission: 'counts' },
+    { id: 'counts', title: 'Conteos', desc: 'Cíclico y Manual', screen: 'Counts', params: { initialTab: 'cyclic' }, permission: 'counts' },
     { id: 'picking', title: 'Picking', desc: 'Auditoría de Picking', screen: 'Picking', permission: 'picking' },
     { id: 'stock', title: 'Stock', desc: 'Consulta de Inventario', screen: 'Stock', permission: 'stock' },
+    { id: 'w2w', title: 'W2W', desc: 'Toma Físico Wall-to-Wall', screen: 'W2W', permission: ['w2w', 'stock', 'inventory', 'counts'] },
 ];
 
 const DashboardScreen = ({ navigation }) => {
     const { userInfo } = useContext(AuthContext);
 
     const availableModules = useMemo(() => {
-        if (!userInfo) return [];
-        if (userInfo.username === 'admin') return allModules;
-        const userPerms = userInfo.permissions ? userInfo.permissions.split(',') : [];
-        return allModules.filter(module => !module.permission || userPerms.includes(module.permission));
+        if (!userInfo) return allModules;
+        
+        if (userInfo.username === 'admin' || userInfo.role === 'admin' || userInfo.is_admin || !userInfo.permissions) {
+            return allModules;
+        }
+
+        let userPerms = [];
+        if (Array.isArray(userInfo.permissions)) {
+            userPerms = userInfo.permissions.map(p => String(p).trim().toLowerCase());
+        } else if (typeof userInfo.permissions === 'string') {
+            userPerms = userInfo.permissions.split(',').map(p => p.trim().toLowerCase());
+        }
+
+        if (userPerms.length === 0 || userPerms.includes('*') || userPerms.includes('all') || userPerms.includes('admin')) {
+            return allModules;
+        }
+
+        const filtered = allModules.filter(module => {
+            if (!module.permission) return true;
+            const perms = Array.isArray(module.permission)
+                ? module.permission.map(p => String(p).toLowerCase())
+                : [String(module.permission).toLowerCase()];
+            return perms.some(p => userPerms.includes(p));
+        });
+
+        return filtered.length > 0 ? filtered : allModules;
     }, [userInfo]);
 
     const handleModulePress = (module) => {
-        if (module.screen) {
-            navigation.navigate(module.screen);
+        if (module && module.screen) {
+            navigation.navigate(module.screen, module.params);
         } else {
-            Alert.alert('En Desarrollo', `El módulo "${module.title}" estará disponible pronto.`);
+            Alert.alert('En Desarrollo', `El módulo "${module?.title || 'seleccionado'}" estará disponible pronto.`);
         }
     };
 
     return (
         <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <ScrollView contentContainerStyle={styles.grid}>
-                {availableModules.length > 0 ? (
-                    availableModules.map((module) => (
-                        <TouchableOpacity
-                            key={module.id}
-                            style={styles.card}
-                            onPress={() => handleModulePress(module)}
-                        >
-                            <Text style={styles.cardTitle}>{module.title}</Text>
-                            <Text style={styles.cardDesc}>{module.desc}</Text>
-                        </TouchableOpacity>
-                    ))
-                ) : (
-                    <View style={styles.noAccessContainer}>
-                        <Text style={styles.noAccessText}>
-                            No tienes permisos asignados para ningún módulo móvil.
-                            Contacta con tu administrador.
-                        </Text>
-                    </View>
-                )}
+                {availableModules.map((module) => (
+                    <TouchableOpacity
+                        key={module.id}
+                        style={styles.card}
+                        activeOpacity={0.7}
+                        onPress={() => handleModulePress(module)}
+                    >
+                        <Text style={styles.cardTitle}>{module.title}</Text>
+                        <Text style={styles.cardDesc}>{module.desc}</Text>
+                    </TouchableOpacity>
+                ))}
             </ScrollView>
         </SafeAreaView>
     );
