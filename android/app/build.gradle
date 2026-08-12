@@ -9,7 +9,7 @@ react {
     autolinkLibrariesWithApp()
 }
 
-def enableProguardInReleaseBuilds = true
+def enableProguardInReleaseBuilds = false
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 def getNpmVersion() {
@@ -81,6 +81,11 @@ android {
     applicationVariants.all { variant ->
         variant.outputs.all {
             outputFileName = "LogixMobile.apk"
+        }
+        if (variant.name == "release") {
+            variant.javaCompileProvider.get().doLast {
+                delete fileTree(dir: "${buildDir}/intermediates/javac/release/compileReleaseJavaWithJavac/classes/com/facebook/react/viewmanagers", include: "**/*.class")
+            }
         }
     }
 
