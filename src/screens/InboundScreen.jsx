@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import client from '../api/client';
 import ScannerModal from '../components/ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
+import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 // Custom QR Icon component
@@ -161,7 +162,8 @@ const InboundScreen = ({ navigation }) => {
 
     const handleScan = useCallback((code) => {
         setScannerOpen(false);
-        const upperCode = code.trim().toUpperCase();
+        const parsed = parseBarcode(code);
+        const upperCode = (parsed?.itemCode || code).trim().toUpperCase();
         setItemCode(upperCode);
         if (importRef) {
             findItem(upperCode);
@@ -267,11 +269,23 @@ const InboundScreen = ({ navigation }) => {
                     </View>
                 </View>
                 <View style={styles.logDetails}>
-                    <View style={styles.logDetail}><Text style={styles.logLabel}>REF</Text><Text style={styles.logValue}>{item.importReference}</Text></View>
-                    <View style={styles.logDetail}><Text style={styles.logLabel}>WB</Text><Text style={styles.logValue}>{item.waybill}</Text></View>
-                    <View style={styles.logDetail}><Text style={styles.logLabel}>BIN</Text><Text style={styles.logValue}>{item.relocatedBin || item.binLocation}</Text></View>
-                    <View style={styles.logDetail}><Text style={styles.logLabel}>QTY</Text><Text style={styles.logValueBold}>{item.qtyReceived}</Text></View>
-                    <View style={styles.logDetail}>
+                    <View style={[styles.logDetail, { flex: 1.2 }]}>
+                        <Text style={styles.logLabel}>REF</Text>
+                        <Text style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.importReference || '-'}</Text>
+                    </View>
+                    <View style={[styles.logDetail, { flex: 1.2 }]}>
+                        <Text style={styles.logLabel}>WB</Text>
+                        <Text style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.waybill || '-'}</Text>
+                    </View>
+                    <View style={[styles.logDetail, { flex: 1.2 }]}>
+                        <Text style={styles.logLabel}>BIN</Text>
+                        <Text style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.relocatedBin || item.binLocation || '-'}</Text>
+                    </View>
+                    <View style={[styles.logDetail, { flex: 0.8, alignItems: 'center' }]}>
+                        <Text style={styles.logLabel}>QTY</Text>
+                        <Text style={styles.logValueBold}>{item.qtyReceived}</Text>
+                    </View>
+                    <View style={[styles.logDetail, { flex: 0.8, alignItems: 'flex-end' }]}>
                         <Text style={styles.logLabel}>DIF</Text>
                         <Text style={[styles.logValueBold, logDiff < 0 && styles.diffNegative, logDiff > 0 && styles.diffPositive]}>
                             {logDiff > 0 ? `+${logDiff}` : logDiff}
@@ -646,8 +660,8 @@ const styles = StyleSheet.create({
     logDescription: { fontSize: 11, color: '#666' },
     logActions: { flexDirection: 'row', gap: 12 },
     actionButton: { padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' },
-    logDetails: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4 },
-    logDetail: { minWidth: 50 },
+    logDetails: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, gap: 4 },
+    logDetail: { minWidth: 35 },
     logLabel: { fontSize: 9, color: '#888' },
     logValue: { fontSize: 12, color: '#333', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     logValueBold: { fontSize: 12, fontWeight: 'bold', color: '#333' },

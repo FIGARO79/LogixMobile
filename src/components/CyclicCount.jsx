@@ -53,6 +53,8 @@ const CyclicCount = () => {
     const [scannerOpen, setScannerOpen] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [itemsWithDiffCount, setItemsWithDiffCount] = useState(0);
+    const [hasPreviousCounts, setHasPreviousCounts] = useState(false);
+    const [previousCountTotal, setPreviousCountTotal] = useState(0);
     const [isFilteringDifferences, setIsFilteringDifferences] = useState(false);
     const flatListRef = useRef(null);
     const inputRefs = useRef({});
@@ -70,16 +72,38 @@ const CyclicCount = () => {
         setLoading(true);
         setItems([]);
         setItemsWithDiffCount(0);
+        setHasPreviousCounts(false);
+        setPreviousCountTotal(0);
         try {
             const response = await client.get(`/api/planner/execution/daily_items?date=${date}`);
             const data = response.data;
             const itemsList = data.items || [];
-            setItemsWithDiffCount(data.items_with_diff_count || 0);
-            const initializedItems = itemsList.map(item => ({
-                ...item,
-                physical_qty: '',
-                status: 'pending',
-            }));
+
+            const hasPrev = !!data.has_previous_counts;
+            const prevCount = data.previous_count || 0;
+            const diffCount = data.items_with_diff_count || 0;
+
+            setHasPreviousCounts(hasPrev);
+            setPreviousCountTotal(prevCount);
+            setItemsWithDiffCount(diffCount);
+
+            if (hasPrev) {
+                const diffMsg = diffCount > 0 ? `, ${diffCount} con diferencias` : '';
+                Alert.alert(
+                    '⚠️ Conteos Previos Registrados',
+                    `La fecha seleccionada (${date}) ya cuenta con ${prevCount} conteo(s) previo(s) registrado(s)${diffMsg}.`
+                );
+            }
+
+            const initializedItems = itemsList.map(item => {
+                const prevQty = item.physical_qty !== undefined && item.physical_qty !== null ? String(item.physical_qty) : '';
+                const isCounted = item.status === 'saved' || item.status === 'counted' || prevQty !== '';
+                return {
+                    ...item,
+                    physical_qty: prevQty,
+                    status: isCounted ? (item.status || 'saved') : 'pending',
+                };
+            });
             setItems(initializedItems);
         } catch (err) {
             console.error('Error loading items:', err);

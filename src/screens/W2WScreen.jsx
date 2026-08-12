@@ -6,11 +6,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import W2WCount from '../components/W2WCount';
 
-const W2WScreen = () => {
+const W2WScreen = ({ navigation }) => {
     return (
         <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
             <View style={styles.content}>
-                <W2WCount />
+                <W2WCount navigation={navigation} />
             </View>
         </SafeAreaView>
     );

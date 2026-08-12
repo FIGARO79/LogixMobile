@@ -17,7 +17,7 @@ import ScannerModal from './ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
-const W2WCount = () => {
+const W2WCount = ({ navigation }) => {
     // Stage & Session Info
     const [summaryInfo, setSummaryInfo] = useState(null);
     const [stage, setStage] = useState(1); // 1: Conteo Gral, 2: Reconteo, 3: Conciliación
@@ -59,7 +59,7 @@ const W2WCount = () => {
             const res = await client.get('/api/admin/inventory/summary');
             if (res.data) {
                 setSummaryInfo(res.data.stats || null);
-                setStage(res.data.stage ?? 1);
+                setStage(res.data.stage !== undefined && res.data.stage !== null ? Number(res.data.stage) : 0);
                 if (res.data.stats?.session_id) {
                     setActiveSessionId(res.data.stats.session_id);
                 }
@@ -239,6 +239,22 @@ const W2WCount = () => {
         setShowRecountList(false);
     };
 
+    const getStageBadgeInfo = (stg) => {
+        switch (stg) {
+            case 1:
+                return { label: 'ETAPA 1: CONTEO', badgeStyle: styles.badgeStage1, textStyle: styles.badgeTextStage1 };
+            case 2:
+                return { label: 'ETAPA 2: RECONTEO', badgeStyle: styles.badgeStage2, textStyle: styles.badgeTextStage2 };
+            case 3:
+                return { label: 'ETAPA 3: CONCILIACIÓN', badgeStyle: styles.badgeStage3, textStyle: styles.badgeTextStage3 };
+            case 0:
+            default:
+                return { label: 'INACTIVO / SIN ETAPA', badgeStyle: styles.badgeStage0, textStyle: styles.badgeTextStage0 };
+        }
+    };
+
+    const stageInfo = getStageBadgeInfo(stage);
+
     return (
         <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -249,13 +265,10 @@ const W2WCount = () => {
                 <View style={styles.stageHeader}>
                     <View style={styles.stageTitleRow}>
                         <Icon name="warehouse" size={22} color="#0284c7" />
-                        <Text style={styles.stageTitleText}>INVENTARIO WALL-TO-WALL</Text>
-                        <View style={[
-                            styles.badge,
-                            stage === 1 ? styles.badgeStage1 : stage === 2 ? styles.badgeStage2 : styles.badgeStage3
-                        ]}>
-                            <Text style={styles.badgeText}>
-                                {stage === 1 ? 'ETAPA 1: CONTEO' : stage === 2 ? 'ETAPA 2: RECONTEO' : 'ETAPA 3: CONCILIACIÓN'}
+                        <Text style={styles.stageTitleText}>INVENTARIO W2W</Text>
+                        <View style={[styles.badge, stageInfo.badgeStyle]}>
+                            <Text style={[styles.badgeText, stageInfo.textStyle]}>
+                                {stageInfo.label}
                             </Text>
                         </View>
                     </View>
@@ -328,8 +341,40 @@ const W2WCount = () => {
                     </View>
                 )}
 
-                {/* Formulario de Captura Físico W2W */}
-                <View style={styles.card}>
+                {/* Si no hay etapa activa (stage === 0), mostramos la pantalla de bloqueo */}
+                {stage === 0 ? (
+                    <View style={styles.inactiveCard}>
+                        <View style={styles.inactiveIconCircle}>
+                            <Icon name="warehouse-off" size={48} color="#64748b" />
+                        </View>
+                        <Text style={styles.inactiveTitle}>Sin Inventario W2W Activo</Text>
+                        <Text style={styles.inactiveDesc}>
+                            Actualmente no hay ninguna etapa de inventario Wall-to-Wall iniciada desde el servidor. 
+                            El administrador debe activar la Etapa 1 en la plataforma web para habilitar el conteo físico.
+                        </Text>
+                        <View style={styles.inactiveActions}>
+                            <TouchableOpacity style={styles.verifyBtn} onPress={fetchSummary} disabled={loadingSummary}>
+                                {loadingSummary ? (
+                                    <ActivityIndicator size="small" color="#0284c7" />
+                                ) : (
+                                    <>
+                                        <Icon name="refresh" size={18} color="#0284c7" />
+                                        <Text style={styles.verifyBtnText}>VERIFICAR SERVIDOR</Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                            {navigation && (
+                                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                                    <Icon name="arrow-left" size={18} color="#64748b" />
+                                    <Text style={styles.backBtnText}>VOLVER AL DASHBOARD</Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+                    </View>
+                ) : (
+                    <>
+                        {/* Formulario de Captura Físico W2W */}
+                        <View style={styles.card}>
                     {/* 1. Ubicación Física (BIN) */}
                     <View style={styles.inputGroup}>
                         <Text style={styles.label}>1. UBICACIÓN FÍSICA (BIN) *</Text>
@@ -459,6 +504,8 @@ const W2WCount = () => {
                         ))}
                     </View>
                 )}
+                    </>
+                )}
             </ScrollView>
 
             {/* Scanner Camera Modal */}
@@ -479,6 +526,75 @@ const styles = StyleSheet.create({
     scrollContent: {
         padding: 14,
         paddingBottom: 30,
+    },
+    inactiveCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 24,
+        marginTop: 10,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        elevation: 2,
+    },
+    inactiveIconCircle: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: '#f1f5f9',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    inactiveTitle: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#1e293b',
+        marginBottom: 8,
+        textAlign: 'center',
+    },
+    inactiveDesc: {
+        fontSize: 13,
+        color: '#64748b',
+        textAlign: 'center',
+        lineHeight: 20,
+        marginBottom: 20,
+    },
+    inactiveActions: {
+        width: '100%',
+        gap: 10,
+    },
+    verifyBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#f0f9ff',
+        paddingVertical: 14,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#bae6fd',
+    },
+    verifyBtnText: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#0284c7',
+    },
+    backBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#f8fafc',
+        paddingVertical: 14,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    backBtnText: {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#64748b',
     },
     stageHeader: {
         backgroundColor: '#ffffff',
@@ -508,14 +624,15 @@ const styles = StyleSheet.create({
         paddingVertical: 3,
         borderRadius: 6,
     },
+    badgeStage0: { backgroundColor: '#f1f5f9' },
     badgeStage1: { backgroundColor: '#e0f2fe' },
     badgeStage2: { backgroundColor: '#fef3c7' },
     badgeStage3: { backgroundColor: '#dcfce7' },
-    badgeText: {
-        fontSize: 10,
-        fontWeight: 'bold',
-        color: '#0369a1',
-    },
+    badgeText: { fontSize: 10, fontWeight: 'bold' },
+    badgeTextStage0: { color: '#64748b' },
+    badgeTextStage1: { color: '#0369a1' },
+    badgeTextStage2: { color: '#b45309' },
+    badgeTextStage3: { color: '#15803d' },
     statsRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',

@@ -20,6 +20,7 @@ import ScannerModal from '../components/ScannerModal';
 import AuditScannerModal from '../components/AuditScannerModal';
 import MeasurementScannerModal from '../components/MeasurementScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
+import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const PickingScreen = ({ navigation }) => {
@@ -169,7 +170,8 @@ const PickingScreen = ({ navigation }) => {
     const handleScan = (code) => {
         if (!code || typeof code !== 'string') return;
 
-        const cleanCode = code.trim().toUpperCase();
+        const parsed = parseBarcode(code);
+        const cleanCode = (parsed?.itemCode || code).trim().toUpperCase();
         if (!cleanCode) return;
 
         const exists = orderItems.some(i => i.code === cleanCode);

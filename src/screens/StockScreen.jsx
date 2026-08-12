@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import client from '../api/client';
 import ScannerModal from '../components/ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
+import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 // Custom QR Icon component
@@ -45,7 +46,8 @@ const StockScreen = ({ navigation }) => {
     useDataWedge(handleScan);
 
     const executeSearch = async (code) => {
-        const cleanCode = code?.toString().trim().toUpperCase();
+        const parsed = parseBarcode(code);
+        const cleanCode = (parsed?.itemCode || code)?.toString().trim().toUpperCase();
         if (!cleanCode) {
             Alert.alert('Error', 'Ingresa un código de ítem');
             return;
