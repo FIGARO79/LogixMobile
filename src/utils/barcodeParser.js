@@ -13,16 +13,20 @@ const cleanAIMFlag = (str) => {
 };
 
 /**
- * Limpia y normaliza un código de ítem (elimina AIM flags y ceros iniciales en GTIN-14 / códigos numéricos)
+ * Limpia y normaliza un código de ítem (elimina AIM flags y ceros de packaging en GTIN-14)
+ *
+ * IMPORTANTE: Solo elimina ceros iniciales cuando el código es un GTIN-14 válido
+ * (exactamente 14 dígitos numéricos). Para cualquier otro código (ej. SKU "00072080"),
+ * los ceros iniciales se preservan para coincidir con el código en la BD del WMS.
  */
 export const normalizeItemCode = (code) => {
     if (!code) return '';
     let str = cleanAIMFlag(code);
 
-    // Si es un código numérico con ceros a la izquierda (ej. GTIN-14 '00770123456789' o GTIN-13 '0770123456789'),
-    // eliminar ceros iniciales para coincidir con el SKU/EAN guardado en la BD del WMS
-    if (/^0+\d+$/.test(str)) {
-        return str.replace(/^0+/, '');
+    // Solo eliminar ceros iniciales de packaging para GTIN-14 (exactamente 14 dígitos)
+    // El GTIN-14 usa los primeros dígitos como indicador de packaging, no como parte del ítem
+    if (/^\d{14}$/.test(str) && /^0+/.test(str)) {
+        return str.replace(/^0+/, '') || '0';
     }
     return str;
 };
