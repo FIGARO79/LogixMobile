@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { SyncContext } from '../context/SyncContext';
+import fluent from '../theme/fluent';
 
 const SyncStatusHeader = () => {
     const { pendingCount, isSyncing, isConnected } = useContext(SyncContext);
@@ -31,8 +32,8 @@ const SyncStatusHeader = () => {
     if (!isConnected) {
         return (
             <View style={styles.container}>
-                <Icon name="wifi-off" size={22} color="#f87171" />
-                <Text style={[styles.text, { color: '#f87171' }]}>Sin red</Text>
+                <Icon name="wifi-off" size={20} color={fluent.colors.error} />
+                <Text style={[styles.text, { color: fluent.colors.error }]}>Sin red</Text>
             </View>
         );
     }
@@ -41,9 +42,9 @@ const SyncStatusHeader = () => {
         return (
             <View style={styles.container}>
                 <Animated.View style={{ transform: [{ rotate: spin }] }}>
-                    <Icon name="sync" size={22} color="#0ea5e9" />
+                    <Icon name="sync" size={20} color={fluent.colors.info} />
                 </Animated.View>
-                <Text style={[styles.text, { color: '#0ea5e9' }]}>Enviando...</Text>
+                <Text style={[styles.text, { color: fluent.colors.info }]}>Enviando...</Text>
             </View>
         );
     }
@@ -52,12 +53,12 @@ const SyncStatusHeader = () => {
         return (
             <View style={styles.container}>
                 <View style={styles.badgeContainer}>
-                    <Icon name="cloud-upload-outline" size={24} color="#f59e0b" />
+                    <Icon name="cloud-upload-outline" size={22} color={fluent.colors.warningText} />
                     <View style={styles.badge}>
                         <Text style={styles.badgeText}>{pendingCount}</Text>
                     </View>
                 </View>
-                <Text style={[styles.text, { color: '#f59e0b' }]}>Pendiente</Text>
+                <Text style={[styles.text, { color: fluent.colors.warningText }]}>Pendiente</Text>
             </View>
         );
     }
@@ -65,8 +66,8 @@ const SyncStatusHeader = () => {
     // Estado ideal: Todo al día
     return (
         <View style={styles.container}>
-            <Icon name="cloud-check" size={24} color="#10b981" />
-            <Text style={[styles.text, { color: '#10b981' }]}>Al día</Text>
+            <Icon name="cloud-check" size={22} color={fluent.colors.success} />
+            <Text style={[styles.text, { color: fluent.colors.success }]}>Al día</Text>
         </View>
     );
 };
@@ -89,8 +90,8 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: -4,
         right: -6,
-        backgroundColor: '#ef4444',
-        borderRadius: 10,
+        backgroundColor: fluent.colors.error,
+        borderRadius: fluent.radius.xs,
         minWidth: 16,
         height: 16,
         justifyContent: 'center',
@@ -98,7 +99,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 2,
     },
     badgeText: {
-        color: 'white',
+        color: fluent.colors.white,
         fontSize: 10,
         fontWeight: 'bold',
     },

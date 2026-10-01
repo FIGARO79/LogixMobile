@@ -13,6 +13,7 @@ import InboundScreen from '../screens/InboundScreen';
 import SyncStatusHeader from '../components/SyncStatusHeader';
 import { View, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
 
 const Stack = createNativeStackNavigator();
 
@@ -22,7 +23,7 @@ const AppNavigator = () => {
     if (splashLoading) {
         return (
             <View style={styles.splashContainer}>
-                <ActivityIndicator size="large" color="#0070d2" />
+                <ActivityIndicator size="large" color={fluent.colors.primary} />
             </View>
         );
     }
@@ -33,8 +34,16 @@ const AppNavigator = () => {
                 screenOptions={{ 
                     headerShown: userInfo ? true : false,
                     headerRight: () => userInfo ? <SyncStatusHeader /> : null,
-                    headerTitleStyle: { fontWeight: 'bold' },
-                    headerTintColor: '#0070d2',
+                    headerStyle: {
+                        backgroundColor: fluent.colors.white,
+                    },
+                    headerTitleStyle: { 
+                        fontWeight: '600',
+                        fontSize: 16,
+                        color: fluent.colors.neutralPrimary,
+                    },
+                    headerTintColor: fluent.colors.primary,
+                    headerShadowVisible: false,
                 }}
             >
                 {userInfo ? (
@@ -49,7 +58,7 @@ const AppNavigator = () => {
                                         onPress={() => logout()} 
                                         style={{ marginLeft: 0, paddingRight: 15 }}
                                     >
-                                        <Icon name="logout" size={24} color="#dc2626" />
+                                        <Icon name="logout" size={22} color={fluent.colors.error} />
                                     </TouchableOpacity>
                                 )
                             }}

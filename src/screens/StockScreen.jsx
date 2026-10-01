@@ -18,22 +18,8 @@ import ScannerModal from '../components/ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
 
-// Custom QR Icon component
-const QrIcon = ({ size = 20, color = '#fff' }) => (
-    <View style={{ width: size, height: size }}>
-        {/* Top-left square */}
-        <View style={{ position: 'absolute', top: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        {/* Top-right square */}
-        <View style={{ position: 'absolute', top: 0, right: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        {/* Bottom-left square */}
-        <View style={{ position: 'absolute', bottom: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        {/* Center dot */}
-        <View style={{ position: 'absolute', top: size * 0.4, left: size * 0.4, width: size * 0.2, height: size * 0.2, backgroundColor: color }} />
-        {/* Bottom-right small square */}
-        <View style={{ position: 'absolute', bottom: 0, right: 0, width: size * 0.25, height: size * 0.25, borderWidth: 1.5, borderColor: color }} />
-    </View>
-);
 
 const StockScreen = ({ navigation }) => {
     const [itemCode, setItemCode] = useState('');
@@ -117,37 +103,38 @@ const StockScreen = ({ navigation }) => {
                     <View style={styles.card}>
                         <View style={styles.cardHeaderRow}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                                <Icon name="magnify" size={20} color="#333" />
+                                <Icon name="magnify" size={20} color={fluent.colors.neutralPrimary} />
                                 <Text style={styles.cardHeader}>Búsqueda de Stock</Text>
                             </View>
                             <TouchableOpacity 
                                 style={styles.spotCheckButton} 
                                 onPress={() => navigation.navigate('SpotCheck')}
                             >
-                                <Icon name="plus-circle-outline" size={16} color="#0854a0" />
+                                <Icon name="plus-circle-outline" size={16} color={fluent.colors.primary} />
                                 <Text style={styles.spotCheckButtonText}>SPOT CHECK</Text>
                             </TouchableOpacity>
                         </View>
 
                         <Text style={styles.label}>Código de Ítem</Text>
-                        <TextInput
-                            style={styles.input}
-                            value={itemCode}
-                            onChangeText={(text) => setItemCode(text.toUpperCase())}
-                            placeholder=""
-                            autoCapitalize="characters"
-                            returnKeyType="search"
-                            onSubmitEditing={handleSearch}
-                        />
-
-                        <View style={styles.buttonRow}>
+                        <View style={styles.inputRow}>
+                            <TextInput
+                                style={styles.input}
+                                value={itemCode}
+                                onChangeText={(text) => setItemCode(text.toUpperCase())}
+                                placeholder=""
+                                autoCapitalize="characters"
+                                returnKeyType="search"
+                                onSubmitEditing={handleSearch}
+                            />
                             <TouchableOpacity
-                                style={[styles.button, styles.buttonScan]}
+                                style={styles.scanIconButton}
                                 onPress={() => setScannerOpen(true)}
                             >
-                                <QrIcon size={22} color="#fff" />
+                                <Icon name="barcode-scan" size={24} color={fluent.colors.neutralPrimary} />
                             </TouchableOpacity>
+                        </View>
 
+                        <View style={styles.buttonRow}>
                             <TouchableOpacity
                                 style={[styles.button, styles.buttonPrimary, styles.buttonFlexConsult]}
                                 onPress={handleSearch}
@@ -174,7 +161,7 @@ const StockScreen = ({ navigation }) => {
                         <View style={styles.card}>
                             <View style={styles.resultHeader}>
                                 <View style={styles.itemCodeRow}>
-                                    <Icon name="barcode-scan" size={22} color="#0854a0" />
+                                    <Icon name="barcode-scan" size={22} color={fluent.colors.primary} />
                                     <Text style={styles.itemCode}>{itemData.itemCode}</Text>
                                 </View>
                                 <View style={[styles.badge, hasStock ? styles.badgeGreen : styles.badgeRed]}>
@@ -218,7 +205,7 @@ const StockScreen = ({ navigation }) => {
                                                         <Icon 
                                                             name="snowflake" 
                                                             size={14} 
-                                                            color={frozenQty > 0 ? '#b45309' : '#0284c7'} 
+                                                            color={frozenQty > 0 ? fluent.colors.warningText : fluent.colors.primary} 
                                                         />
                                                         <Text style={[
                                                             styles.frozenText,
@@ -302,91 +289,100 @@ const StockScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: fluent.colors.pageBg,
     },
     flex: {
         flex: 1,
     },
     content: {
         flex: 1,
-        padding: 16,
+        padding: 14,
     },
     card: {
-        backgroundColor: '#fff',
-        borderRadius: 12,
+        backgroundColor: fluent.colors.cardBg,
+        borderRadius: fluent.radius.sm,
         padding: 16,
-        marginBottom: 16,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        marginBottom: 14,
         borderWidth: 1,
-        borderColor: '#e0e0e0',
+        borderColor: fluent.colors.neutralLight,
+        ...fluent.shadows.card,
     },
     cardHeaderRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 16,
+        marginBottom: 14,
     },
     spotCheckButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#e8f4fc',
+        backgroundColor: fluent.colors.infoLight,
         paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 6,
+        paddingVertical: 5,
+        borderRadius: fluent.radius.xs,
         borderWidth: 1,
-        borderColor: '#0854a0',
+        borderColor: fluent.colors.infoBorder,
         gap: 4,
     },
     spotCheckButtonText: {
-        fontSize: 10,
-        fontWeight: 'bold',
-        color: '#0854a0',
-        letterSpacing: 0.5,
+        fontSize: 11,
+        fontWeight: '600',
+        color: fluent.colors.primary,
+        letterSpacing: 0.3,
     },
     cardHeader: {
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: '600',
-        color: '#333',
+        color: fluent.colors.neutralPrimary,
     },
     label: {
-        fontSize: 14,
-        color: '#666',
+        fontSize: 12,
+        fontWeight: '600',
+        color: fluent.colors.neutralPrimary,
         marginBottom: 6,
     },
+    inputRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 14,
+    },
     input: {
-        backgroundColor: '#f5f5f5',
+        flex: 1,
+        height: 44,
+        backgroundColor: fluent.colors.white,
         borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
-        paddingVertical: 8,
+        borderColor: fluent.borders.color,
+        borderRadius: fluent.radius.xs,
         paddingHorizontal: 12,
-        fontSize: 16,
-        marginBottom: 16,
-        color: '#000',
+        fontSize: 15,
+        color: fluent.colors.neutralPrimary,
+        fontWeight: '600',
+    },
+    scanIconButton: {
+        width: 44,
+        height: 44,
+        marginLeft: 8,
+        backgroundColor: fluent.colors.neutralLighter,
+        borderRadius: fluent.radius.xs,
+        borderWidth: 1,
+        borderColor: fluent.borders.color,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     buttonRow: {
         flexDirection: 'row',
-        gap: 12,
+        gap: 10,
     },
     button: {
         flex: 1,
-        paddingVertical: 16,
+        paddingVertical: 12,
         paddingHorizontal: 8,
-        borderRadius: 8,
+        borderRadius: fluent.radius.xs,
         alignItems: 'center',
         justifyContent: 'center',
     },
     buttonPrimary: {
-        backgroundColor: '#0854a0',
-    },
-    buttonScan: {
-        backgroundColor: '#354a5f',
-        width: 60,
-        flex: 0,
+        backgroundColor: fluent.colors.primary,
     },
     buttonFlexConsult: {
         flex: 1.5,
@@ -395,25 +391,25 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     buttonSecondary: {
-        backgroundColor: '#f0f0f0',
+        backgroundColor: fluent.colors.neutralLighter,
         borderWidth: 1,
-        borderColor: '#ddd',
+        borderColor: fluent.borders.color,
     },
     buttonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
+        color: fluent.colors.white,
+        fontSize: 14,
+        fontWeight: '600',
     },
     buttonSecondaryText: {
-        color: '#666',
-        fontSize: 16,
+        color: fluent.colors.neutralPrimary,
+        fontSize: 14,
         fontWeight: '600',
     },
     resultHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 14,
     },
     itemCodeRow: {
         flexDirection: 'row',
@@ -421,49 +417,50 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     itemCode: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#0854a0',
+        fontSize: 18,
+        fontWeight: '700',
+        color: fluent.colors.primaryDarker,
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     badge: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: fluent.radius.xs,
     },
     badgeGreen: {
-        backgroundColor: '#d1fae5',
+        backgroundColor: fluent.colors.successLight,
     },
     badgeRed: {
-        backgroundColor: '#fee2e2',
+        backgroundColor: fluent.colors.errorLight,
     },
     badgeText: {
-        fontSize: 12,
-        fontWeight: 'bold',
+        fontSize: 11,
+        fontWeight: '700',
     },
     badgeTextGreen: {
-        color: '#065f46',
+        color: fluent.colors.success,
     },
     badgeTextRed: {
-        color: '#b91c1c',
+        color: fluent.colors.error,
     },
     field: {
-        marginBottom: 16,
+        marginBottom: 14,
     },
     fieldLabel: {
-        fontSize: 12,
-        color: '#888',
+        fontSize: 11,
+        color: fluent.colors.neutralSecondary,
         marginBottom: 4,
+        fontWeight: '500',
     },
     fieldValue: {
-        fontSize: 16,
-        color: '#333',
+        fontSize: 15,
+        color: fluent.colors.neutralPrimary,
         fontWeight: '500',
     },
     row: {
         flexDirection: 'row',
-        gap: 16,
-        marginBottom: 16,
+        gap: 12,
+        marginBottom: 14,
     },
     fieldHalf: {
         flex: 1,
@@ -473,49 +470,49 @@ const styles = StyleSheet.create({
         minWidth: 0,
     },
     locationBadge: {
-        backgroundColor: '#f3f4f6',
+        backgroundColor: fluent.colors.neutralLighter,
         paddingHorizontal: 8,
         paddingVertical: 8,
-        borderRadius: 6,
+        borderRadius: fluent.radius.xs,
         alignSelf: 'stretch',
         borderWidth: 1,
-        borderColor: '#d1d5db',
+        borderColor: fluent.borders.color,
         alignItems: 'center',
     },
     locationText: {
-        color: '#333',
-        fontSize: 15,
-        fontWeight: 'bold',
+        color: fluent.colors.neutralPrimary,
+        fontSize: 14,
+        fontWeight: '600',
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     qtyBadge: {
-        backgroundColor: '#e8f4fc',
+        backgroundColor: fluent.colors.primaryLighterAlt,
         paddingHorizontal: 8,
         paddingVertical: 8,
-        borderRadius: 6,
+        borderRadius: fluent.radius.xs,
         alignSelf: 'stretch',
         borderWidth: 1,
-        borderColor: '#0854a0',
+        borderColor: fluent.colors.primaryLight,
         alignItems: 'center',
     },
     qtyText: {
-        color: '#0854a0',
-        fontSize: 18,
-        fontWeight: 'bold',
+        color: fluent.colors.primary,
+        fontSize: 16,
+        fontWeight: '700',
     },
     frozenBadge: {
-        backgroundColor: '#e0f2fe',
+        backgroundColor: fluent.colors.neutralLighter,
         paddingHorizontal: 8,
         paddingVertical: 8,
-        borderRadius: 6,
+        borderRadius: fluent.radius.xs,
         alignSelf: 'stretch',
         borderWidth: 1,
-        borderColor: '#0284c7',
+        borderColor: fluent.borders.color,
         alignItems: 'center',
     },
     frozenBadgeActive: {
-        backgroundColor: '#fef3c7',
-        borderColor: '#d97706',
+        backgroundColor: fluent.colors.warningLight,
+        borderColor: fluent.colors.warningBorder,
     },
     frozenRow: {
         flexDirection: 'row',
@@ -523,35 +520,36 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     frozenText: {
-        color: '#0369a1',
-        fontSize: 18,
-        fontWeight: 'bold',
+        color: fluent.colors.neutralPrimary,
+        fontSize: 16,
+        fontWeight: '700',
     },
     frozenTextActive: {
-        color: '#b45309',
+        color: fluent.colors.warningText,
     },
     additionalBinsRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
+        gap: 6,
     },
     additionalBinBadge: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 4,
+        backgroundColor: fluent.colors.neutralLighter,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: fluent.radius.xs,
         borderWidth: 1,
-        borderColor: '#cbd5e1',
+        borderColor: fluent.borders.color,
     },
     additionalBinText: {
-        color: '#475569',
-        fontSize: 14,
+        color: fluent.colors.neutralSecondary,
+        fontSize: 13,
+        fontWeight: '600',
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     divider: {
         height: 1,
-        backgroundColor: '#e0e0e0',
-        marginVertical: 16,
+        backgroundColor: fluent.colors.neutralLight,
+        marginVertical: 14,
     },
     detailsGrid: {
         flexDirection: 'row',
@@ -559,24 +557,24 @@ const styles = StyleSheet.create({
     },
     detailItem: {
         width: '50%',
-        marginBottom: 12,
+        marginBottom: 10,
     },
     detailLabel: {
-        fontSize: 12,
-        color: '#888',
+        fontSize: 11,
+        color: fluent.colors.neutralSecondary,
     },
     detailValue: {
-        fontSize: 14,
-        color: '#333',
-        fontWeight: '500',
+        fontSize: 13,
+        color: fluent.colors.neutralPrimary,
+        fontWeight: '600',
     },
     emptyState: {
         alignItems: 'center',
         paddingVertical: 60,
     },
     emptyText: {
-        fontSize: 14,
-        color: '#888',
+        fontSize: 13,
+        color: fluent.colors.neutralSecondary,
         textAlign: 'center',
         paddingHorizontal: 40,
         marginTop: 16,

@@ -18,17 +18,8 @@ import ScannerModal from '../components/ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
 
-// Custom QR Icon component
-const QrIcon = ({ size = 20, color = '#fff' }) => (
-    <View style={{ width: size, height: size }}>
-        <View style={{ position: 'absolute', top: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', top: 0, right: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', bottom: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', top: size * 0.4, left: size * 0.4, width: size * 0.2, height: size * 0.2, backgroundColor: color }} />
-        <View style={{ position: 'absolute', bottom: 0, right: 0, width: size * 0.25, height: size * 0.25, borderWidth: 1.5, borderColor: color }} />
-    </View>
-);
 
 const InboundScreen = ({ navigation }) => {
     // Form State
@@ -360,11 +351,11 @@ const InboundScreen = ({ navigation }) => {
                             />
                             {!editId && (
                                 <>
-                                    <TouchableOpacity style={styles.iconButton} onPress={() => setScannerOpen(true)}>
-                                        <QrIcon size={28} color="#fff" />
+                                    <TouchableOpacity style={styles.scanIconButton} onPress={() => setScannerOpen(true)}>
+                                        <Icon name="barcode-scan" size={24} color={fluent.colors.neutralPrimary} />
                                     </TouchableOpacity>
                                     <TouchableOpacity style={[styles.iconButton, styles.searchButton]} onPress={() => findItem()} disabled={loading}>
-                                        {loading ? <ActivityIndicator color="#fff" size="small" /> : <Icon name="magnify" size={28} color="#fff" />}
+                                        {loading ? <ActivityIndicator color="#fff" size="small" /> : <Icon name="magnify" size={24} color="#fff" />}
                                     </TouchableOpacity>
                                 </>
                             )}
@@ -498,32 +489,38 @@ const styles = StyleSheet.create({
         paddingVertical: 8, 
         paddingRight: 12,
     },
-    backText: { color: '#0854a0', fontSize: 14, fontWeight: '600' },
-    title: { fontSize: 18, fontWeight: 'bold', color: '#2c3e50' },
+    backText: { color: fluent.colors.primary, fontSize: 14, fontWeight: '600' },
+    title: { fontSize: 18, fontWeight: '600', color: fluent.colors.neutralPrimary },
     listContent: { paddingBottom: 40 },
-    formCard: { backgroundColor: '#fff', margin: 8, padding: 12, borderRadius: 12, elevation: 3 },
+    formCard: { backgroundColor: fluent.colors.cardBg, margin: 8, padding: 14, borderRadius: fluent.radius.sm, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
     row: { flexDirection: 'row', gap: 10, marginBottom: 8 },
     rowCentered: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     inputGroup: { marginBottom: 8 },
-    inputLabel: { fontSize: 11, fontWeight: '600', color: '#666', marginBottom: 4 },
-    input: { height: 45, backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 10, fontSize: 18, color: '#000' },
-    inputDisabled: { backgroundColor: '#e9ecef', color: '#6c757d' },
+    inputLabel: { fontSize: 11, fontWeight: '600', color: fluent.colors.neutralPrimary, marginBottom: 4 },
+    input: { height: 44, backgroundColor: fluent.colors.white, borderWidth: 1, borderColor: fluent.borders.color, borderRadius: fluent.radius.xs, paddingHorizontal: 10, fontSize: 16, color: fluent.colors.neutralPrimary, fontWeight: '600' },
+    inputDisabled: { backgroundColor: fluent.colors.neutralLighter, color: fluent.colors.neutralSecondary },
     monoText: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    iconButton: { backgroundColor: '#354a5f', width: 45, height: 45, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-    searchButton: { backgroundColor: '#0854a0' },
+    scanIconButton: {
+        backgroundColor: fluent.colors.neutralLighter,
+        width: 44,
+        height: 44,
+        borderRadius: fluent.radius.xs,
+        borderWidth: 1,
+        borderColor: fluent.borders.color,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    iconButton: { backgroundColor: fluent.colors.neutralPrimary, width: 44, height: 44, borderRadius: fluent.radius.xs, alignItems: 'center', justifyContent: 'center' },
+    searchButton: { backgroundColor: fluent.colors.primary },
     itemDetailsCompact: {
-        backgroundColor: '#f1f5f9',
-        paddingVertical: 12,
-        paddingHorizontal: 14,
-        borderRadius: 10,
-        marginBottom: 12,
-        borderWidth: 1.5,
-        borderColor: '#cbd5e1',
-        elevation: 2,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
+        backgroundColor: fluent.colors.neutralLighterAlt,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: fluent.radius.sm,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: fluent.borders.color,
+        ...fluent.shadows.card,
     },
     rowItemInfo: {
         flexDirection: 'row',
@@ -534,8 +531,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         flexWrap: 'wrap',
-        gap: 10,
-        marginTop: 8,
+        gap: 8,
+        marginTop: 6,
     },
     rowCenteredTight: {
         flexDirection: 'row',
@@ -543,128 +540,128 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     itemDescriptionSmall: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#0f172a',
+        fontSize: 14,
+        fontWeight: '700',
+        color: fluent.colors.neutralPrimary,
         flexShrink: 1,
-        lineHeight: 20,
+        lineHeight: 18,
     },
     detailBoxSmall: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: '#fff',
+        backgroundColor: fluent.colors.white,
         paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 6,
+        borderRadius: fluent.radius.xs,
         borderWidth: 1,
-        borderColor: '#e2e8f0',
+        borderColor: fluent.colors.neutralLight,
     },
     detailLabelTiny: {
         fontSize: 9,
         fontWeight: 'bold',
-        color: '#64748b',
+        color: fluent.colors.neutralSecondary,
         textTransform: 'uppercase',
         letterSpacing: 0.3,
     },
     detailValueSmall: {
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: '700',
-        color: '#1e293b',
+        color: fluent.colors.neutralPrimary,
     },
     xdockBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#fef2f2',
+        backgroundColor: fluent.colors.errorLight,
         paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 6,
+        borderRadius: fluent.radius.xs,
         gap: 6,
         borderWidth: 1,
-        borderColor: '#fecaca',
+        borderColor: fluent.colors.errorBorder,
     },
     xdockBadgePending: {
-        backgroundColor: '#fff1f2',
-        borderColor: '#fda4af',
+        backgroundColor: fluent.colors.errorLight,
+        borderColor: fluent.colors.errorBorder,
     },
     xdockTextTiny: {
         fontSize: 11,
         fontWeight: 'bold',
-        color: '#b91c1c',
+        color: fluent.colors.error,
     },
     xdockTextPendingTiny: {
-        color: '#9f1239',
+        color: fluent.colors.error,
     },
     suggestionBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#f0fdf4',
+        backgroundColor: fluent.colors.successLight,
         paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 6,
+        borderRadius: fluent.radius.xs,
         gap: 6,
         borderWidth: 1,
-        borderColor: '#bbf7d0',
+        borderColor: fluent.colors.successLight,
     },
     suggestionBadgeAI: {
-        backgroundColor: '#eff6ff',
-        borderColor: '#bfdbfe',
+        backgroundColor: fluent.colors.primaryLighterAlt,
+        borderColor: fluent.colors.primaryLight,
     },
     suggestionBadgeText: {
         fontSize: 11,
         fontWeight: 'bold',
-        color: '#15803d',
+        color: fluent.colors.success,
     },
     suggestionBadgeTextAI: {
-        color: '#1d4ed8',
+        color: fluent.colors.primary,
     },
     suggestionBox: {
-        backgroundColor: '#f0fdf4',
+        backgroundColor: fluent.colors.successLight,
         padding: 8,
-        borderRadius: 8,
+        borderRadius: fluent.radius.xs,
         borderWidth: 1,
-        borderColor: '#bbf7d0',
+        borderColor: fluent.colors.successLight,
         alignItems: 'center',
         justifyContent: 'center',
         minWidth: 90,
     },
     suggestionBoxAI: {
-        backgroundColor: '#eff6ff',
-        borderColor: '#bfdbfe',
+        backgroundColor: fluent.colors.primaryLighterAlt,
+        borderColor: fluent.colors.primaryLight,
     },
-    suggestionLabel: { fontSize: 9, fontWeight: 'bold', color: '#16a34a', textTransform: 'uppercase', marginBottom: 2 },
-    suggestionLabelAI: { color: '#1d4ed8' },
-    suggestionValue: { fontSize: 15, fontWeight: 'bold', color: '#111' },
-    suggestionHint: { fontSize: 7, color: '#666', marginTop: 2, fontStyle: 'italic' },
+    suggestionLabel: { fontSize: 9, fontWeight: 'bold', color: fluent.colors.success, textTransform: 'uppercase', marginBottom: 2 },
+    suggestionLabelAI: { color: fluent.colors.primary },
+    suggestionValue: { fontSize: 14, fontWeight: 'bold', color: fluent.colors.neutralPrimary },
+    suggestionHint: { fontSize: 7, color: fluent.colors.neutralSecondary, marginTop: 2, fontStyle: 'italic' },
     detailBox: { flex: 1 },
-    detailLabel: { fontSize: 10, color: '#666', textTransform: 'uppercase' },
-    detailValue: { fontSize: 14, fontWeight: '600', color: '#333' },
-    summaryBox: { flexDirection: 'row', backgroundColor: '#f8f9fa', padding: 12, borderRadius: 8, marginBottom: 16, borderWidth: 1, borderColor: '#e0e0e0' },
+    detailLabel: { fontSize: 10, color: fluent.colors.neutralSecondary, textTransform: 'uppercase' },
+    detailValue: { fontSize: 13, fontWeight: '600', color: fluent.colors.neutralPrimary },
+    summaryBox: { flexDirection: 'row', backgroundColor: fluent.colors.neutralLighterAlt, padding: 12, borderRadius: fluent.radius.xs, marginBottom: 14, borderWidth: 1, borderColor: fluent.colors.neutralLight },
     summaryItem: { flex: 1, alignItems: 'center' },
-    summaryLabel: { fontSize: 10, color: '#666', textTransform: 'uppercase', marginBottom: 4 },
-    summaryValue: { fontSize: 20, fontWeight: 'bold', color: '#333' },
+    summaryLabel: { fontSize: 10, color: fluent.colors.neutralSecondary, textTransform: 'uppercase', marginBottom: 4 },
+    summaryValue: { fontSize: 18, fontWeight: 'bold', color: fluent.colors.neutralPrimary },
     summaryValueBold: { fontWeight: 'bold' },
-    diffNegative: { color: '#dc2626' },
-    diffPositive: { color: '#2563eb' },
-    saveButton: { flex: 1, backgroundColor: '#16a34a', padding: 18, borderRadius: 8, alignItems: 'center' },
-    buttonDisabled: { backgroundColor: '#9ca3af' },
-    saveButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-    cancelButton: { backgroundColor: '#f0f0f0', padding: 18, borderRadius: 8, alignItems: 'center', paddingHorizontal: 24, marginLeft: 8 },
-    cancelButtonText: { color: '#666', fontSize: 16, fontWeight: '600' },
-    divider: { height: 1, backgroundColor: '#eee', marginVertical: 16 },
+    diffNegative: { color: fluent.colors.error },
+    diffPositive: { color: fluent.colors.primary },
+    saveButton: { flex: 1, backgroundColor: fluent.colors.primary, padding: 14, borderRadius: fluent.radius.xs, alignItems: 'center', ...fluent.shadows.card },
+    buttonDisabled: { backgroundColor: fluent.colors.neutralTertiaryAlt },
+    saveButtonText: { color: fluent.colors.white, fontSize: 14, fontWeight: '600', letterSpacing: 0.3 },
+    cancelButton: { backgroundColor: fluent.colors.neutralLighter, padding: 14, borderRadius: fluent.radius.xs, alignItems: 'center', paddingHorizontal: 20, marginLeft: 8, borderWidth: 1, borderColor: fluent.borders.color },
+    cancelButtonText: { color: fluent.colors.neutralPrimary, fontSize: 14, fontWeight: '600' },
+    divider: { height: 1, backgroundColor: fluent.colors.neutralLight, marginVertical: 14 },
     logsToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
-    logsSectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-    logCard: { backgroundColor: '#fff', borderRadius: 10, padding: 14, marginHorizontal: 12, marginBottom: 8, borderWidth: 1, borderColor: '#e0e0e0', elevation: 1 },
-    logHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
-    logItemCode: { fontSize: 14, fontWeight: 'bold', color: '#0854a0', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    logDescription: { fontSize: 11, color: '#666' },
-    logActions: { flexDirection: 'row', gap: 12 },
-    actionButton: { padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' },
+    logsSectionTitle: { fontSize: 15, fontWeight: '600', color: fluent.colors.neutralPrimary },
+    logCard: { backgroundColor: fluent.colors.cardBg, borderRadius: fluent.radius.sm, padding: 12, marginHorizontal: 8, marginBottom: 8, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
+    logHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 },
+    logItemCode: { fontSize: 13, fontWeight: '700', color: fluent.colors.primaryDarker, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    logDescription: { fontSize: 11, color: fluent.colors.neutralSecondary },
+    logActions: { flexDirection: 'row', gap: 10 },
+    actionButton: { padding: 6, backgroundColor: fluent.colors.neutralLighter, borderRadius: fluent.radius.xs, borderWidth: 1, borderColor: fluent.borders.color },
     logDetails: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, gap: 4 },
     logDetail: { minWidth: 35 },
-    logLabel: { fontSize: 9, color: '#888' },
-    logValue: { fontSize: 12, color: '#333', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    logValueBold: { fontSize: 12, fontWeight: 'bold', color: '#333' },
+    logLabel: { fontSize: 9, color: fluent.colors.neutralSecondary },
+    logValue: { fontSize: 11, color: fluent.colors.neutralPrimary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    logValueBold: { fontSize: 12, fontWeight: '700', color: fluent.colors.neutralPrimary },
 });
 
 export default InboundScreen;

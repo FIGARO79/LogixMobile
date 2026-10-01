@@ -17,6 +17,7 @@ import client from '../api/client';
 import ScannerModal from './ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
 
 // Calendar Icon component (Custom SVG-like)
 const CalendarIcon = ({ size = 20, color = '#fff' }) => (
@@ -33,16 +34,7 @@ const CalendarIcon = ({ size = 20, color = '#fff' }) => (
     </View>
 );
 
-// Custom QR Icon component
-const QrIcon = ({ size = 20, color = '#fff' }) => (
-    <View style={{ width: size, height: size }}>
-        <View style={{ position: 'absolute', top: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', top: 0, right: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', bottom: 0, left: 0, width: size * 0.35, height: size * 0.35, borderWidth: 2, borderColor: color }} />
-        <View style={{ position: 'absolute', top: size * 0.4, left: size * 0.4, width: size * 0.2, height: size * 0.2, backgroundColor: color }} />
-        <View style={{ position: 'absolute', bottom: 0, right: 0, width: size * 0.25, height: size * 0.25, borderWidth: 1.5, borderColor: color }} />
-    </View>
-);
+
 
 const CyclicCount = () => {
     const today = new Date().toISOString().split('T')[0];
@@ -277,7 +269,7 @@ const CyclicCount = () => {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
             <View style={styles.controlsCard}>
                 <TouchableOpacity style={styles.dateButton} onPress={() => setShowDatePicker(true)}>
-                    <CalendarIcon size={20} color="#5c6bc0" />
+                    <CalendarIcon size={20} color={fluent.colors.primary} />
                     <Text style={styles.dateText}>{selectedDate}</Text>
                 </TouchableOpacity>
                 {showDatePicker && (
@@ -296,7 +288,7 @@ const CyclicCount = () => {
                         <Text style={styles.buttonText}>{isFilteringDifferences ? 'Ver Todos' : 'Actualizar'}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.scanButton} onPress={() => setScannerOpen(true)}>
-                        <QrIcon size={20} color="#fff" />
+                        <Icon name="barcode-scan" size={20} color={fluent.colors.white} />
                         <Text style={styles.buttonText}>Escanear</Text>
                     </TouchableOpacity>
                 </View>
@@ -305,7 +297,7 @@ const CyclicCount = () => {
             {itemsWithDiffCount > 0 && !isFilteringDifferences && (
                 <TouchableOpacity style={styles.diffBanner} onPress={fetchItemsWithDifferences}>
                     <View style={styles.diffBannerIcon}>
-                        <Icon name="alert-circle" size={24} color="#ea580c" />
+                        <Icon name="alert-circle" size={24} color={fluent.colors.warningText} />
                     </View>
                     <View style={styles.diffBannerContent}>
                         <Text style={styles.diffBannerTitle}>Diferencias Encontradas</Text>
@@ -317,12 +309,12 @@ const CyclicCount = () => {
 
             {loading ? (
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#0070d2" />
+                    <ActivityIndicator size="large" color={fluent.colors.primary} />
                     <Text style={styles.loadingText}>Cargando ítems...</Text>
                 </View>
             ) : items.length === 0 ? (
                 <View style={styles.emptyContainer}>
-                    <Icon name="clipboard-text-outline" size={60} color="#e5e7eb" />
+                    <Icon name="clipboard-text-outline" size={60} color={fluent.colors.neutralTertiaryAlt} />
                     <Text style={styles.emptyText}>No hay ítems planificados para esta fecha.</Text>
                 </View>
             ) : (
@@ -349,54 +341,54 @@ const CyclicCount = () => {
 
 const styles = StyleSheet.create({
     flex: { flex: 1 },
-    controlsCard: { backgroundColor: '#fff', margin: 12, padding: 12, borderRadius: 12, elevation: 2 },
-    dateButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f1f7', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#d1d5db', gap: 10, marginBottom: 12 },
-    dateText: { fontSize: 16, fontWeight: '600', color: '#333' },
+    controlsCard: { backgroundColor: fluent.colors.cardBg, margin: 12, padding: 14, borderRadius: fluent.radius.sm, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
+    dateButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: fluent.colors.neutralLighterAlt, padding: 10, borderRadius: fluent.radius.xs, borderWidth: 1, borderColor: fluent.borders.color, gap: 10, marginBottom: 12 },
+    dateText: { fontSize: 15, fontWeight: '600', color: fluent.colors.neutralPrimary },
     buttonRow: { flexDirection: 'row', gap: 10 },
-    refreshButton: { flex: 1, backgroundColor: '#0854a0', padding: 12, borderRadius: 8, alignItems: 'center' },
-    scanButton: { flex: 1, backgroundColor: '#354a5f', padding: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-    buttonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+    refreshButton: { flex: 1, backgroundColor: fluent.colors.primary, padding: 11, borderRadius: fluent.radius.xs, alignItems: 'center', ...fluent.shadows.card },
+    scanButton: { flex: 1, backgroundColor: fluent.colors.neutralPrimary, padding: 11, borderRadius: fluent.radius.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    buttonText: { color: fluent.colors.white, fontSize: 13, fontWeight: '600' },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    loadingText: { marginTop: 12, color: '#666' },
+    loadingText: { marginTop: 12, color: fluent.colors.neutralSecondary },
     emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
-    emptyText: { fontSize: 14, color: '#888', textAlign: 'center', marginTop: 16 },
+    emptyText: { fontSize: 13, color: fluent.colors.neutralSecondary, textAlign: 'center', marginTop: 16 },
     listContent: { padding: 12, paddingBottom: 100 },
-    itemCard: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#e0e0e0' },
-    itemCardSaved: { backgroundColor: '#f0fdf4', borderColor: '#86efac' },
-    itemCardDiff: { borderColor: '#f87171', borderLeftWidth: 4 },
-    itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+    itemCard: { backgroundColor: fluent.colors.cardBg, borderRadius: fluent.radius.sm, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
+    itemCardSaved: { backgroundColor: fluent.colors.successLight, borderColor: fluent.colors.successBorder },
+    itemCardDiff: { borderColor: fluent.colors.error, borderLeftWidth: 3 },
+    itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
     itemInfo: { flex: 1, marginRight: 10 },
-    itemCode: { fontSize: 16, fontWeight: 'bold', color: '#0854a0', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    itemDesc: { fontSize: 12, color: '#666', marginTop: 2 },
-    abcBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-    abcText: { fontSize: 12, fontWeight: 'bold' },
+    itemCode: { fontSize: 15, fontWeight: '700', color: fluent.colors.primaryDarker, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    itemDesc: { fontSize: 12, color: fluent.colors.neutralSecondary, marginTop: 2 },
+    abcBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: fluent.radius.xs },
+    abcText: { fontSize: 11, fontWeight: 'bold' },
     itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
     locationSection: { flex: 1 },
-    locationBadge: { backgroundColor: '#f3f4f6', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, alignSelf: 'flex-start' },
-    locationText: { fontSize: 13, fontWeight: '600', color: '#333', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    locationBadge: { backgroundColor: fluent.colors.neutralLighter, paddingHorizontal: 8, paddingVertical: 5, borderRadius: fluent.radius.xs, alignSelf: 'flex-start', borderWidth: 1, borderColor: fluent.borders.color },
+    locationText: { fontSize: 12, fontWeight: '600', color: fluent.colors.neutralPrimary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     qtySection: { alignItems: 'flex-end' },
-    fieldLabel: { fontSize: 10, color: '#888', textTransform: 'uppercase', marginBottom: 4 },
-    qtyInput: { width: 80, backgroundColor: '#f9fafb', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 10, fontSize: 18, fontWeight: 'bold', textAlign: 'center' },
-    qtyInputDisabled: { backgroundColor: '#e5e7eb', color: '#6b7280' },
-    qtyInputDiff: { borderColor: '#f87171', backgroundColor: '#fff1f2' },
-    savedBadge: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
-    savedText: { fontSize: 12, fontWeight: 'bold', color: '#16a34a' },
-    additionalBinsContainer: { marginTop: 8 },
+    fieldLabel: { fontSize: 9, color: fluent.colors.neutralSecondary, textTransform: 'uppercase', marginBottom: 3, fontWeight: '600' },
+    qtyInput: { width: 75, backgroundColor: fluent.colors.white, borderWidth: 1, borderColor: fluent.borders.color, borderRadius: fluent.radius.xs, padding: 8, fontSize: 16, fontWeight: 'bold', textAlign: 'center', color: fluent.colors.neutralPrimary },
+    qtyInputDisabled: { backgroundColor: fluent.colors.neutralLighter, color: fluent.colors.neutralSecondary },
+    qtyInputDiff: { borderColor: fluent.colors.error, backgroundColor: fluent.colors.errorLight },
+    savedBadge: { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+    savedText: { fontSize: 11, fontWeight: 'bold', color: fluent.colors.success },
+    additionalBinsContainer: { marginTop: 6 },
     additionalBinsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
-    additionalBinBadge: { backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 4, borderWidth: 1, borderColor: '#cbd5e1' },
-    additionalBinText: { color: '#475569', fontSize: 12, fontWeight: '600', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
-    diffBanner: { backgroundColor: '#fff7ed', marginHorizontal: 12, marginBottom: 12, padding: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#ffedd5' },
-    diffBannerIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#ffedd5', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+    additionalBinBadge: { backgroundColor: fluent.colors.neutralLighter, paddingHorizontal: 6, paddingVertical: 2, borderRadius: fluent.radius.xs, borderWidth: 1, borderColor: fluent.borders.color },
+    additionalBinText: { color: fluent.colors.neutralSecondary, fontSize: 11, fontWeight: '600', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    diffBanner: { backgroundColor: fluent.colors.warningLight, marginHorizontal: 12, marginBottom: 12, padding: 12, borderRadius: fluent.radius.sm, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: fluent.colors.warningBorder },
+    diffBannerIcon: { width: 36, height: 36, borderRadius: fluent.radius.xs, backgroundColor: fluent.colors.white, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
     diffBannerContent: { flex: 1 },
-    diffBannerTitle: { fontSize: 14, fontWeight: 'bold', color: '#9a3412' },
-    diffBannerText: { fontSize: 12, color: '#c2410c' },
-    diffBannerAction: { fontSize: 12, fontWeight: 'bold', color: '#ea580c', marginLeft: 8 },
-    footer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e0e0e0', padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    counterText: { fontSize: 14, color: '#333' },
-    counterBold: { fontWeight: 'bold' },
-    saveButton: { backgroundColor: '#16a34a', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 },
-    saveButtonDisabled: { backgroundColor: '#9ca3af' },
-    saveButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+    diffBannerTitle: { fontSize: 13, fontWeight: '700', color: fluent.colors.warningText },
+    diffBannerText: { fontSize: 11, color: fluent.colors.neutralPrimary },
+    diffBannerAction: { fontSize: 11, fontWeight: '700', color: fluent.colors.primary, marginLeft: 8 },
+    footer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: fluent.colors.white, borderTopWidth: 1, borderTopColor: fluent.colors.neutralLight, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    counterText: { fontSize: 13, color: fluent.colors.neutralPrimary },
+    counterBold: { fontWeight: '700', color: fluent.colors.primary },
+    saveButton: { backgroundColor: fluent.colors.primary, paddingHorizontal: 22, paddingVertical: 10, borderRadius: fluent.radius.xs, ...fluent.shadows.card },
+    saveButtonDisabled: { backgroundColor: fluent.colors.neutralTertiaryAlt },
+    saveButtonText: { color: fluent.colors.white, fontSize: 13, fontWeight: '600' },
 });
 
 export default CyclicCount;

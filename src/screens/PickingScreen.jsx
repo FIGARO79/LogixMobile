@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -22,6 +22,16 @@ import MeasurementScannerModal from '../components/MeasurementScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
+
+const SORT_OPTIONS = [
+    { id: 'date_desc', label: 'Fecha: Más recientes', shortLabel: 'Fecha Reciente', icon: 'calendar-arrow-down' },
+    { id: 'date_asc', label: 'Fecha: Más antiguas', shortLabel: 'Fecha Antigua', icon: 'calendar-arrow-up' },
+    { id: 'customer_asc', label: 'Cliente: A → Z', shortLabel: 'Cliente A-Z', icon: 'sort-alphabetical-ascending' },
+    { id: 'customer_desc', label: 'Cliente: Z → A', shortLabel: 'Cliente Z-A', icon: 'sort-alphabetical-descending' },
+    { id: 'order_asc', label: 'Nº Orden: Menor a Mayor', shortLabel: 'Orden Asc', icon: 'sort-numeric-ascending' },
+    { id: 'order_desc', label: 'Nº Orden: Mayor a Menor', shortLabel: 'Orden Desc', icon: 'sort-numeric-descending' },
+];
 
 const PickingScreen = ({ navigation }) => {
     // Load Order State
@@ -29,6 +39,8 @@ const PickingScreen = ({ navigation }) => {
     const [despatchNumber, setDespatchNumber] = useState('');
     const [loadingOrder, setLoadingOrder] = useState(false);
     const [recentOrders, setRecentOrders] = useState([]);
+    const [sortBy, setSortBy] = useState('date_desc');
+    const [showSortModal, setShowSortModal] = useState(false);
 
     // Active Audit State
     const [auditActive, setAuditActive] = useState(false);
@@ -78,6 +90,52 @@ const PickingScreen = ({ navigation }) => {
     useEffect(() => {
         loadRecentOrders();
     }, [loadRecentOrders]);
+
+    const sortedRecentOrders = useMemo(() => {
+        if (!recentOrders || recentOrders.length === 0) return [];
+        return [...recentOrders].sort((a, b) => {
+            switch (sortBy) {
+                case 'date_asc': {
+                    const dateA = a.print_date ? new Date(String(a.print_date).replace(/-/g, '/')).getTime() : 0;
+                    const dateB = b.print_date ? new Date(String(b.print_date).replace(/-/g, '/')).getTime() : 0;
+                    if (!isNaN(dateA) && !isNaN(dateB) && dateA !== dateB) {
+                        return dateA - dateB;
+                    }
+                    return String(a.print_date || '').localeCompare(String(b.print_date || ''));
+                }
+                case 'date_desc': {
+                    const dateA = a.print_date ? new Date(String(a.print_date).replace(/-/g, '/')).getTime() : 0;
+                    const dateB = b.print_date ? new Date(String(b.print_date).replace(/-/g, '/')).getTime() : 0;
+                    if (!isNaN(dateA) && !isNaN(dateB) && dateA !== dateB) {
+                        return dateB - dateA;
+                    }
+                    return String(b.print_date || '').localeCompare(String(a.print_date || ''));
+                }
+                case 'customer_asc': {
+                    const custA = (a.customer_name || '').trim().toLowerCase();
+                    const custB = (b.customer_name || '').trim().toLowerCase();
+                    return custA.localeCompare(custB);
+                }
+                case 'customer_desc': {
+                    const custA = (a.customer_name || '').trim().toLowerCase();
+                    const custB = (b.customer_name || '').trim().toLowerCase();
+                    return custB.localeCompare(custA);
+                }
+                case 'order_asc': {
+                    const ordA = String(a.order_number || '');
+                    const ordB = String(b.order_number || '');
+                    return ordA.localeCompare(ordB, undefined, { numeric: true });
+                }
+                case 'order_desc': {
+                    const ordA = String(a.order_number || '');
+                    const ordB = String(b.order_number || '');
+                    return ordB.localeCompare(ordA, undefined, { numeric: true });
+                }
+                default:
+                    return 0;
+            }
+        });
+    }, [recentOrders, sortBy]);
 
     const fetchOrderData = useCallback(async () => {
         setLoadingOrder(true);
@@ -500,24 +558,24 @@ const PickingScreen = ({ navigation }) => {
                 >
                     <View style={styles.packageBar}>
                         <TouchableOpacity onPress={prevPackage} style={styles.pkgNavButton}>
-                            <Icon name="chevron-left" size={28} color="#0854a0" />
+                            <Icon name="chevron-left" size={28} color={fluent.colors.primary} />
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={[styles.pkgDisplay, pkgHasDims && styles.pkgDisplayWithDims]}
                             onPress={() => setShowReviewModal(true)}
                         >
-                            <Icon name={pkgHasDims ? "package-variant" : "package-variant-closed"} size={20} color={pkgHasDims ? "#16a34a" : "#0854a0"} />
+                            <Icon name={pkgHasDims ? "package-variant" : "package-variant-closed"} size={20} color={pkgHasDims ? fluent.colors.success : fluent.colors.primary} />
                             <Text style={[styles.pkgDisplayText, pkgHasDims && styles.pkgDisplayTextWithDims]}>BULTO {currentPackage}</Text>
                             <View style={[styles.pkgItemCount, pkgHasDims && styles.pkgItemCountWithDims]}>
                                 <Text style={styles.pkgItemCountText}>{pkgItems.length} ítems</Text>
                             </View>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={() => setMeasurementScannerOpen(true)} style={styles.pkgMeasureButton}>
-                            <Icon name="ruler" size={24} color="#0854a0" />
+                            <Icon name="ruler" size={24} color={fluent.colors.primary} />
                             <Text style={styles.pkgMeasureText}>MEDIR</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={nextPackage} style={styles.pkgNavButton}>
-                            <Icon name="plus-circle-outline" size={28} color="#0854a0" />
+                            <Icon name="plus-circle-outline" size={28} color={fluent.colors.primary} />
                         </TouchableOpacity>
                     </View>
 
@@ -527,7 +585,7 @@ const PickingScreen = ({ navigation }) => {
                                 style={styles.scanIconButton}
                                 onPress={() => setAuditScannerOpen(true)}
                             >
-                                <Icon name="camera-iris" size={28} color="#0854a0" />
+                                <Icon name="barcode-scan" size={22} color={fluent.colors.neutralPrimary} />
                                 <Text style={styles.scanIconText}>Auditar</Text>
                             </TouchableOpacity>
 
@@ -648,7 +706,7 @@ const PickingScreen = ({ navigation }) => {
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
                             <View style={styles.qtyModalHeader}>
-                                <Icon name="package-variant-closed" size={24} color="#0854a0" />
+                                <Icon name="package-variant-closed" size={24} color={fluent.colors.primary} />
                                 <Text style={styles.qtyModalBadge}>Asignando al Bulto {currentPackage}</Text>
                             </View>
                             <View style={styles.modalHeaderRow}>
@@ -806,15 +864,31 @@ const PickingScreen = ({ navigation }) => {
                 </View>
 
                 <View style={styles.recentSection}>
-                    <View style={styles.recentHeader}>
+                    <View style={styles.recentSectionHeader}>
                         <Text style={styles.recentTitle}>Pedidos Recientes</Text>
-                        <TouchableOpacity onPress={loadRecentOrders}>
-                            <Text style={styles.refreshText}>Actualizar</Text>
-                        </TouchableOpacity>
+                        <View style={styles.recentActionsRow}>
+                            <TouchableOpacity
+                                style={styles.sortButton}
+                                onPress={() => setShowSortModal(true)}
+                            >
+                                <Icon name="sort-variant" size={16} color={fluent.colors.primary} />
+                                <Text style={styles.sortButtonText}>
+                                    {SORT_OPTIONS.find(o => o.id === sortBy)?.shortLabel || 'Ordenar'}
+                                </Text>
+                                <Icon name="chevron-down" size={14} color={fluent.colors.primary} />
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={loadRecentOrders}
+                                style={styles.refreshIconButton}
+                            >
+                                <Icon name="refresh" size={18} color={fluent.colors.primary} />
+                            </TouchableOpacity>
+                        </View>
                     </View>
 
                     <FlatList
-                        data={recentOrders}
+                        data={sortedRecentOrders}
                         renderItem={renderRecentOrder}
                         keyExtractor={(item, index) => `${item.order_number}-${index}`}
                         contentContainerStyle={styles.recentList}
@@ -823,108 +897,276 @@ const PickingScreen = ({ navigation }) => {
                         }
                     />
                 </View>
+
+                {/* Modal de Organización / Ordenamiento */}
+                <Modal
+                    visible={showSortModal}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setShowSortModal(false)}
+                >
+                    <TouchableOpacity
+                        style={styles.modalOverlay}
+                        activeOpacity={1}
+                        onPress={() => setShowSortModal(false)}
+                    >
+                        <View style={styles.sortModalCard}>
+                            <View style={styles.sortModalHeader}>
+                                <View style={styles.sortModalHeaderTitleRow}>
+                                    <Icon name="sort-variant" size={20} color={fluent.colors.neutralPrimary} />
+                                    <Text style={styles.sortModalTitle}>Organizar Pedidos</Text>
+                                </View>
+                                <TouchableOpacity
+                                    onPress={() => setShowSortModal(false)}
+                                    style={styles.sortModalCloseBtn}
+                                >
+                                    <Icon name="close" size={20} color={fluent.colors.neutralSecondary} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <View style={styles.sortOptionsList}>
+                                {SORT_OPTIONS.map((opt) => {
+                                    const isSelected = sortBy === opt.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={opt.id}
+                                            style={[
+                                                styles.sortOptionItem,
+                                                isSelected && styles.sortOptionItemSelected
+                                            ]}
+                                            onPress={() => {
+                                                setSortBy(opt.id);
+                                                setShowSortModal(false);
+                                                Vibration.vibrate(30);
+                                            }}
+                                        >
+                                            <View style={styles.sortOptionLeft}>
+                                                <Icon
+                                                    name={opt.icon}
+                                                    size={20}
+                                                    color={isSelected ? fluent.colors.primary : fluent.colors.neutralSecondary}
+                                                />
+                                                <Text
+                                                    style={[
+                                                        styles.sortOptionLabel,
+                                                        isSelected && styles.sortOptionLabelSelected
+                                                    ]}
+                                                >
+                                                    {opt.label}
+                                                </Text>
+                                            </View>
+                                            {isSelected && (
+                                                <Icon name="check" size={18} color={fluent.colors.primary} />
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        </View>
+                    </TouchableOpacity>
+                </Modal>
             </KeyboardAvoidingView>
         </SafeAreaView>
     );
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: fluent.colors.pageBg },
     flex: { flex: 1 },
-    formCard: { backgroundColor: '#fff', margin: 12, padding: 16, borderRadius: 12, elevation: 2 },
-    inputRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+    formCard: { backgroundColor: fluent.colors.cardBg, margin: 12, padding: 16, borderRadius: fluent.radius.sm, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
+    inputRow: { flexDirection: 'row', gap: 12, marginBottom: 14 },
     inputGroup: { flex: 1 },
-    inputLabel: { fontSize: 12, fontWeight: '600', color: '#666', marginBottom: 6 },
-    input: { backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, fontSize: 16 },
-    loadButton: { backgroundColor: '#0854a0', padding: 16, borderRadius: 8, alignItems: 'center' },
-    loadButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+    inputLabel: { fontSize: 11, fontWeight: '600', color: fluent.colors.neutralPrimary, marginBottom: 6 },
+    input: { backgroundColor: fluent.colors.white, borderWidth: 1, borderColor: fluent.borders.color, borderRadius: fluent.radius.xs, padding: 10, fontSize: 15, color: fluent.colors.neutralPrimary, fontWeight: '600' },
+    loadButton: { backgroundColor: fluent.colors.primary, padding: 13, borderRadius: fluent.radius.xs, alignItems: 'center', ...fluent.shadows.card },
+    loadButtonText: { color: fluent.colors.white, fontSize: 14, fontWeight: '600', letterSpacing: 0.3 },
     recentSection: { flex: 1, paddingHorizontal: 12 },
-    recentTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
-    refreshText: { color: '#0854a0', fontSize: 14 },
+    recentSectionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+        marginTop: 4,
+    },
+    recentTitle: { fontSize: 15, fontWeight: '600', color: fluent.colors.neutralPrimary },
+    recentActionsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    sortButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: fluent.colors.neutralLighter,
+        paddingVertical: 5,
+        paddingHorizontal: 8,
+        borderRadius: fluent.radius.xs,
+        borderWidth: 1,
+        borderColor: fluent.borders.color,
+        gap: 4,
+    },
+    sortButtonText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: fluent.colors.primary,
+    },
+    refreshIconButton: {
+        padding: 5,
+        backgroundColor: fluent.colors.neutralLighter,
+        borderRadius: fluent.radius.xs,
+        borderWidth: 1,
+        borderColor: fluent.borders.color,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     recentList: { paddingBottom: 20 },
-    recentCard: { backgroundColor: '#e8f4fc', padding: 14, borderRadius: 10, marginBottom: 8, borderWidth: 1, borderColor: '#cce4f6' },
-    recentCardAudited: { backgroundColor: '#f1f5f9', borderColor: '#e2e8f0' },
+    recentCard: { backgroundColor: fluent.colors.cardBg, padding: 14, borderRadius: fluent.radius.sm, marginBottom: 8, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
+    recentCardAudited: { backgroundColor: fluent.colors.neutralLighter, borderColor: fluent.borders.color },
     recentHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, justifyContent: 'space-between' },
-    recentOrderNum: { fontSize: 18, fontWeight: 'bold', color: '#0854a0' },
-    recentOrderNumAudited: { color: '#64748b' },
-    recentDespatch: { backgroundColor: '#fff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, marginLeft: 8 },
-    recentDespatchText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: '#666' },
-    recentLinesBadge: { backgroundColor: '#0854a0', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-    recentLinesBadgeAudited: { backgroundColor: '#94a3b8' },
-    recentLinesText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
-    recentCustomer: { fontSize: 14, color: '#333', fontWeight: '500', marginBottom: 4 },
-    recentDate: { fontSize: 11, color: '#888', textAlign: 'right' },
-    emptyText: { textAlign: 'center', color: '#888', padding: 20 },
-    packageBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingVertical: 10, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
+    recentOrderNum: { fontSize: 16, fontWeight: '700', color: fluent.colors.primaryDarker },
+    recentOrderNumAudited: { color: fluent.colors.neutralSecondary },
+    recentDespatch: { backgroundColor: fluent.colors.neutralLighter, paddingHorizontal: 8, paddingVertical: 2, borderRadius: fluent.radius.xs, marginLeft: 8 },
+    recentDespatchText: { fontSize: 12, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: fluent.colors.neutralSecondary },
+    recentLinesBadge: { backgroundColor: fluent.colors.primary, paddingHorizontal: 8, paddingVertical: 3, borderRadius: fluent.radius.xs },
+    recentLinesBadgeAudited: { backgroundColor: fluent.colors.neutralTertiaryAlt },
+    recentLinesText: { color: fluent.colors.white, fontSize: 10, fontWeight: 'bold' },
+    recentCustomer: { fontSize: 13, color: fluent.colors.neutralPrimary, fontWeight: '500', marginBottom: 4 },
+    recentDate: { fontSize: 11, color: fluent.colors.neutralTertiary, textAlign: 'right' },
+    emptyText: { textAlign: 'center', color: fluent.colors.neutralSecondary, padding: 20 },
+    packageBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: fluent.colors.white, paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: fluent.colors.neutralLight },
     pkgNavButton: { padding: 4 },
-    pkgDisplay: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#e8f4fc', marginHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#0854a0', gap: 8 },
-    pkgDisplayWithDims: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
-    pkgDisplayText: { fontSize: 16, fontWeight: 'bold', color: '#0854a0' },
-    pkgDisplayTextWithDims: { color: '#16a34a' },
-    pkgItemCount: { backgroundColor: '#0854a0', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-    pkgItemCountWithDims: { backgroundColor: '#16a34a' },
-    pkgItemCountText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
-    pkgMeasureButton: { alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-    pkgMeasureText: { fontSize: 8, fontWeight: 'bold', color: '#0854a0', marginTop: -2 },
-    searchBarSection: { padding: 12, backgroundColor: '#fff' },
-    searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 8, height: 56, borderWidth: 1, borderColor: '#e2e8f0' },
-    scanIconButton: { width: 70, height: 44, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#0854a0' },
-    scanIconText: { fontSize: 10, color: '#0854a0', fontWeight: 'bold', marginTop: -2 },
-    searchBarInput: { flex: 1, fontSize: 16, color: '#1e293b', paddingHorizontal: 12, height: '100%' },
-    searchConfirmButton: { width: 44, height: 44, borderRadius: 10, backgroundColor: '#0854a0', alignItems: 'center', justifyContent: 'center' },
-    searchConfirmButtonDisabled: { backgroundColor: '#94a3b8' },
-    progressBar: { backgroundColor: '#f8fafc', paddingVertical: 6, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
-    progressText: { fontSize: 12, color: '#64748b', textAlign: 'center' },
+    pkgDisplay: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: fluent.colors.primaryLighterAlt, marginHorizontal: 10, paddingVertical: 7, borderRadius: fluent.radius.xs, borderWidth: 1, borderColor: fluent.colors.primaryLight, gap: 8 },
+    pkgDisplayWithDims: { backgroundColor: fluent.colors.successLight, borderColor: fluent.colors.successBorder },
+    pkgDisplayText: { fontSize: 14, fontWeight: '700', color: fluent.colors.primaryDarker },
+    pkgDisplayTextWithDims: { color: fluent.colors.success },
+    pkgItemCount: { backgroundColor: fluent.colors.primary, paddingHorizontal: 7, paddingVertical: 2, borderRadius: fluent.radius.xs },
+    pkgItemCountWithDims: { backgroundColor: fluent.colors.success },
+    pkgItemCountText: { color: fluent.colors.white, fontSize: 10, fontWeight: 'bold' },
+    pkgMeasureButton: { alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
+    pkgMeasureText: { fontSize: 8, fontWeight: 'bold', color: fluent.colors.primary, marginTop: -2 },
+    searchBarSection: { padding: 12, backgroundColor: fluent.colors.white },
+    searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: fluent.colors.neutralLighterAlt, borderRadius: fluent.radius.sm, paddingHorizontal: 8, height: 50, borderWidth: 1, borderColor: fluent.borders.color },
+    scanIconButton: { width: 68, height: 38, borderRadius: fluent.radius.xs, backgroundColor: fluent.colors.neutralLighter, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: fluent.borders.color },
+    scanIconText: { fontSize: 9, color: fluent.colors.neutralPrimary, fontWeight: '700', marginTop: -2 },
+    searchBarInput: { flex: 1, fontSize: 15, color: fluent.colors.neutralPrimary, paddingHorizontal: 10, height: '100%', fontWeight: '600' },
+    searchConfirmButton: { width: 38, height: 38, borderRadius: fluent.radius.xs, backgroundColor: fluent.colors.primary, alignItems: 'center', justifyContent: 'center' },
+    searchConfirmButtonDisabled: { backgroundColor: fluent.colors.neutralTertiaryAlt },
+    progressBar: { backgroundColor: fluent.colors.neutralLighterAlt, paddingVertical: 6, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: fluent.colors.neutralLight },
+    progressText: { fontSize: 12, color: fluent.colors.neutralSecondary, textAlign: 'center' },
     listContent: { padding: 12, paddingBottom: 100 },
-    itemCard: { backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: '#e0e0e0' },
-    itemComplete: { backgroundColor: '#f0fdf4', borderColor: '#86efac' },
-    itemOver: { backgroundColor: '#fef2f2', borderColor: '#fca5a5' },
-    itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
+    itemCard: { backgroundColor: fluent.colors.cardBg, borderRadius: fluent.radius.sm, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
+    itemComplete: { backgroundColor: fluent.colors.successLight, borderColor: fluent.colors.successBorder },
+    itemOver: { backgroundColor: fluent.colors.errorLight, borderColor: fluent.colors.errorBorder },
+    itemHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
     itemInfo: { flex: 1, marginRight: 10 },
-    itemCode: { fontSize: 16, fontWeight: 'bold', color: '#0854a0' },
-    orderLineLabel: { fontSize: 11, color: '#94a3b8', fontWeight: '500', backgroundColor: '#f1f5f9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-    itemDesc: { fontSize: 12, color: '#666', marginTop: 2 },
-    diffBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-    diffOk: { backgroundColor: '#dcfce7' },
-    diffBad: { backgroundColor: '#fee2e2' },
-    diffText: { fontSize: 12, fontWeight: 'bold', color: '#333' },
-    qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-    qtyBox: { minWidth: 70 },
-    qtyLabel: { fontSize: 10, color: '#888', textTransform: 'uppercase', marginBottom: 2 },
-    qtyValue: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-    qtyScanned: { color: '#0854a0' },
-    itemPackageInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, gap: 4 },
-    itemPackageText: { fontSize: 10, color: '#475569', fontWeight: '500' },
-    footer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e0e0e0', padding: 16 },
-    finalizeButton: { backgroundColor: '#16a34a', padding: 16, borderRadius: 8, alignItems: 'center' },
-    finalizeButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-    modalContent: { backgroundColor: '#fff', borderRadius: 16, padding: 24, width: '100%', maxWidth: 340 },
-    modalHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-    modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#1e293b' },
-    modalText: { fontSize: 14, color: '#64748b', marginBottom: 16 },
-    modalButtons: { flexDirection: 'row', gap: 12 },
-    modalButton: { flex: 1, padding: 14, borderRadius: 8, alignItems: 'center' },
-    modalButtonSecondary: { backgroundColor: '#f1f5f9' },
-    modalButtonPrimary: { backgroundColor: '#0854a0' },
-    modalButtonWarning: { backgroundColor: '#f59e0b' },
-    modalButtonTextSecondary: { color: '#475569', fontWeight: '600' },
-    modalButtonTextPrimary: { color: '#fff', fontWeight: 'bold' },
-    qtyModalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 8 },
-    qtyModalBadge: { fontSize: 14, fontWeight: 'bold', color: '#0854a0', backgroundColor: '#e8f4fc', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-    selectedItemBox: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 16 },
-    selectedItemCode: { fontSize: 16, fontWeight: 'bold', color: '#334155' },
-    selectedItemDesc: { fontSize: 12, color: '#64748b', marginTop: 2 },
-    packagesInput: { backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, padding: 12, fontSize: 24, textAlign: 'center', color: '#1e293b', marginBottom: 20, fontWeight: 'bold' },
-    reviewList: { marginTop: 10 },
-    reviewItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-    reviewItemCode: { fontSize: 14, fontWeight: 'bold', color: '#333' },
-    reviewItemDesc: { fontSize: 11, color: '#666' },
-    reviewItemQty: { fontSize: 16, fontWeight: 'bold', color: '#0854a0', marginLeft: 10 },
-    emptyReviewText: { textAlign: 'center', color: '#999', padding: 20, fontStyle: 'italic' },
-    dimensionsReview: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, marginBottom: 15, borderLeftWidth: 4, borderLeftColor: '#16a34a' },
-    dimTitle: { fontSize: 10, fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase' },
-    dimValue: { fontSize: 16, fontWeight: '900', color: '#1e293b', marginTop: 2 }
+    itemCode: { fontSize: 15, fontWeight: '700', color: fluent.colors.primaryDarker },
+    orderLineLabel: { fontSize: 10, color: fluent.colors.neutralSecondary, fontWeight: '600', backgroundColor: fluent.colors.neutralLighter, paddingHorizontal: 6, paddingVertical: 2, borderRadius: fluent.radius.xs },
+    itemDesc: { fontSize: 12, color: fluent.colors.neutralSecondary, marginTop: 2 },
+    diffBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: fluent.radius.xs },
+    diffOk: { backgroundColor: fluent.colors.successLight },
+    diffBad: { backgroundColor: fluent.colors.errorLight },
+    diffText: { fontSize: 11, fontWeight: 'bold', color: fluent.colors.neutralPrimary },
+    qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    qtyBox: { minWidth: 65 },
+    qtyLabel: { fontSize: 9, color: fluent.colors.neutralSecondary, textTransform: 'uppercase', marginBottom: 2, fontWeight: '600' },
+    qtyValue: { fontSize: 16, fontWeight: 'bold', color: fluent.colors.neutralPrimary },
+    qtyScanned: { color: fluent.colors.primary },
+    itemPackageInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: fluent.colors.neutralLighter, paddingHorizontal: 8, paddingVertical: 4, borderRadius: fluent.radius.xs, gap: 4 },
+    itemPackageText: { fontSize: 10, color: fluent.colors.neutralPrimary, fontWeight: '500' },
+    footer: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: fluent.colors.white, borderTopWidth: 1, borderTopColor: fluent.colors.neutralLight, padding: 14 },
+    finalizeButton: { backgroundColor: fluent.colors.primary, padding: 14, borderRadius: fluent.radius.xs, alignItems: 'center', ...fluent.shadows.card },
+    finalizeButtonText: { color: fluent.colors.white, fontSize: 15, fontWeight: '600' },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+    modalContent: { backgroundColor: fluent.colors.cardBg, borderRadius: fluent.radius.sm, padding: 20, width: '100%', maxWidth: 340, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.elevated },
+    modalHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+    modalTitle: { fontSize: 16, fontWeight: '700', color: fluent.colors.neutralPrimary },
+    modalText: { fontSize: 13, color: fluent.colors.neutralSecondary, marginBottom: 14 },
+    modalButtons: { flexDirection: 'row', gap: 10 },
+    modalButton: { flex: 1, padding: 12, borderRadius: fluent.radius.xs, alignItems: 'center' },
+    modalButtonSecondary: { backgroundColor: fluent.colors.neutralLighter, borderWidth: 1, borderColor: fluent.borders.color },
+    modalButtonPrimary: { backgroundColor: fluent.colors.primary },
+    modalButtonWarning: { backgroundColor: fluent.colors.warningText },
+    modalButtonTextSecondary: { color: fluent.colors.neutralPrimary, fontWeight: '600', fontSize: 13 },
+    modalButtonTextPrimary: { color: fluent.colors.white, fontWeight: '600', fontSize: 13 },
+    qtyModalHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, gap: 8 },
+    qtyModalBadge: { fontSize: 13, fontWeight: '600', color: fluent.colors.primaryDarker, backgroundColor: fluent.colors.primaryLighterAlt, paddingHorizontal: 10, paddingVertical: 4, borderRadius: fluent.radius.xs },
+    selectedItemBox: { backgroundColor: fluent.colors.neutralLighterAlt, padding: 12, borderRadius: fluent.radius.xs, borderWidth: 1, borderColor: fluent.borders.color, marginBottom: 14 },
+    selectedItemCode: { fontSize: 15, fontWeight: '700', color: fluent.colors.primaryDarker },
+    selectedItemDesc: { fontSize: 11, color: fluent.colors.neutralSecondary, marginTop: 2 },
+    packagesInput: { backgroundColor: fluent.colors.white, borderWidth: 1.5, borderColor: fluent.colors.primary, borderRadius: fluent.radius.xs, padding: 10, fontSize: 22, textAlign: 'center', color: fluent.colors.neutralPrimary, marginBottom: 18, fontWeight: 'bold' },
+    reviewList: { marginTop: 8 },
+    reviewItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: fluent.colors.neutralLight },
+    reviewItemCode: { fontSize: 13, fontWeight: '700', color: fluent.colors.neutralPrimary },
+    reviewItemDesc: { fontSize: 11, color: fluent.colors.neutralSecondary },
+    reviewItemQty: { fontSize: 15, fontWeight: '700', color: fluent.colors.primary, marginLeft: 10 },
+    emptyReviewText: { textAlign: 'center', color: fluent.colors.neutralSecondary, padding: 20, fontStyle: 'italic' },
+    dimensionsReview: { backgroundColor: fluent.colors.neutralLighterAlt, padding: 10, borderRadius: fluent.radius.xs, marginBottom: 12, borderLeftWidth: 3, borderLeftColor: fluent.colors.primary },
+    dimTitle: { fontSize: 10, fontWeight: '600', color: fluent.colors.neutralSecondary, textTransform: 'uppercase' },
+    dimValue: { fontSize: 14, fontWeight: '700', color: fluent.colors.neutralPrimary, marginTop: 2 },
+    sortModalCard: {
+        backgroundColor: fluent.colors.cardBg,
+        borderRadius: fluent.radius.sm,
+        padding: 16,
+        width: '100%',
+        maxWidth: 340,
+        borderWidth: 1,
+        borderColor: fluent.colors.neutralLight,
+        ...fluent.shadows.elevated,
+    },
+    sortModalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 12,
+        paddingBottom: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: fluent.colors.neutralLight,
+    },
+    sortModalHeaderTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    sortModalTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: fluent.colors.neutralPrimary,
+    },
+    sortModalCloseBtn: {
+        padding: 4,
+    },
+    sortOptionsList: {
+        gap: 6,
+    },
+    sortOptionItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: fluent.radius.xs,
+        backgroundColor: fluent.colors.neutralLighterAlt,
+        borderWidth: 1,
+        borderColor: 'transparent',
+    },
+    sortOptionItemSelected: {
+        backgroundColor: fluent.colors.primaryLighterAlt,
+        borderColor: fluent.colors.primaryLight,
+    },
+    sortOptionLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    sortOptionLabel: {
+        fontSize: 13,
+        color: fluent.colors.neutralPrimary,
+        fontWeight: '500',
+    },
+    sortOptionLabelSelected: {
+        color: fluent.colors.primaryDarker,
+        fontWeight: '700',
+    },
 });
 
 export default PickingScreen;

@@ -8,6 +8,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CyclicCount from '../components/CyclicCount';
 import ManualCount from '../components/ManualCount';
+import fluent from '../theme/fluent';
 
 const CountsScreen = ({ route }) => {
     const [activeTab, setActiveTab] = useState(route?.params?.initialTab || 'cyclic');
@@ -44,32 +45,32 @@ const CountsScreen = ({ route }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: fluent.colors.pageBg,
     },
     tabContainer: {
         flexDirection: 'row',
-        backgroundColor: '#fff',
+        backgroundColor: fluent.colors.white,
         borderBottomWidth: 1,
-        borderBottomColor: '#e0e0e0',
+        borderBottomColor: fluent.colors.neutralLight,
     },
     tab: {
         flex: 1,
-        paddingVertical: 14,
+        paddingVertical: 12,
         alignItems: 'center',
-        borderBottomWidth: 3,
+        borderBottomWidth: 2,
         borderBottomColor: 'transparent',
     },
     activeTab: {
-        borderBottomColor: '#0854a0',
+        borderBottomColor: fluent.colors.primary,
     },
     tabText: {
         fontSize: 13,
-        fontWeight: 'bold',
-        color: '#666',
-        letterSpacing: 0.5,
+        fontWeight: '600',
+        color: fluent.colors.neutralSecondary,
+        letterSpacing: 0.3,
     },
     activeTabText: {
-        color: '#0854a0',
+        color: fluent.colors.primary,
     },
     content: {
         flex: 1,

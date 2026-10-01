@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator,
 import { AuthContext } from '../context/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
 
 const LoginScreen = () => {
     const { login, biometricLogin, isLoading, isBiometricAvailable, isBiometricEnabled, biometryType } = useContext(AuthContext);
@@ -63,11 +64,11 @@ const LoginScreen = () => {
                 {/* Indicador de biometría activa */}
                 {isBiometricAvailable && isBiometricEnabled && (
                     <TouchableOpacity style={styles.biometricBanner} onPress={handleBiometricLogin} disabled={isLoading}>
-                        <Icon name={biometricIcon} size={22} color="#0070d2" />
+                        <Icon name={biometricIcon} size={22} color={fluent.colors.primary} />
                         <Text style={styles.biometricBannerText}>
                             Toca para entrar con {biometricLabel}
                         </Text>
-                        <Icon name="chevron-right" size={20} color="#0070d2" />
+                        <Icon name="chevron-right" size={20} color={fluent.colors.primary} />
                     </TouchableOpacity>
                 )}
 
@@ -149,26 +150,27 @@ const LoginScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: fluent.colors.pageBg,
         justifyContent: 'center',
     },
     content: {
         padding: 24,
     },
     title: {
-        fontSize: 32,
-        fontWeight: 'bold',
-        color: '#2c3e50',
+        fontSize: 28,
+        fontWeight: '700',
+        color: fluent.colors.neutralPrimary,
         marginBottom: 28,
         textAlign: 'center',
+        letterSpacing: 0.2,
     },
     biometricBanner: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#e8f4fc',
+        backgroundColor: fluent.colors.infoLight,
         borderWidth: 1,
-        borderColor: '#bee3f8',
-        borderRadius: 10,
+        borderColor: fluent.colors.infoBorder,
+        borderRadius: fluent.radius.xs,
         paddingVertical: 12,
         paddingHorizontal: 16,
         marginBottom: 20,
@@ -176,102 +178,100 @@ const styles = StyleSheet.create({
     },
     biometricBannerText: {
         flex: 1,
-        color: '#0070d2',
-        fontSize: 15,
+        color: fluent.colors.primary,
+        fontSize: 14,
         fontWeight: '600',
     },
     inputContainer: {
-        marginBottom: 20,
+        marginBottom: 18,
     },
     label: {
-        fontSize: 16,
-        color: '#444',
-        marginBottom: 8,
-        fontWeight: '500',
+        fontSize: 13,
+        color: fluent.colors.neutralPrimary,
+        marginBottom: 6,
+        fontWeight: '600',
     },
     input: {
-        backgroundColor: '#fff',
+        backgroundColor: fluent.colors.white,
         borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
-        padding: 16,
-        fontSize: 16,
-        color: '#000',
+        borderColor: fluent.borders.color,
+        borderRadius: fluent.radius.xs,
+        padding: 14,
+        fontSize: 15,
+        color: fluent.colors.neutralPrimary,
     },
     passwordContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#fff',
+        backgroundColor: fluent.colors.white,
         borderWidth: 1,
-        borderColor: '#ddd',
-        borderRadius: 8,
+        borderColor: fluent.borders.color,
+        borderRadius: fluent.radius.xs,
     },
     passwordInput: {
         flex: 1,
-        padding: 16,
-        fontSize: 16,
-        color: '#000',
+        padding: 14,
+        fontSize: 15,
+        color: fluent.colors.neutralPrimary,
     },
     eyeIcon: {
         padding: 12,
-        paddingRight: 16,
+        paddingRight: 14,
     },
     actionsContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 20,
+        marginTop: 16,
         gap: 12,
     },
     button: {
-        backgroundColor: '#0070d2',
-        padding: 20,
-        borderRadius: 8,
+        backgroundColor: fluent.colors.primary,
+        padding: 16,
+        borderRadius: fluent.radius.xs,
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
+        ...fluent.shadows.card,
     },
     biometricButton: {
-        backgroundColor: '#fff',
-        padding: 14,
-        borderRadius: 8,
+        backgroundColor: fluent.colors.white,
+        padding: 12,
+        borderRadius: fluent.radius.xs,
         borderWidth: 1,
-        borderColor: '#0070d2',
+        borderColor: fluent.colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
     },
     biometricButtonDisabled: {
-        borderColor: '#ddd',
-        backgroundColor: '#fafafa',
+        borderColor: fluent.borders.color,
+        backgroundColor: fluent.colors.neutralLighter,
     },
     buttonDisabled: {
-        opacity: 0.7,
+        backgroundColor: fluent.colors.neutralTertiaryAlt,
     },
     buttonText: {
-        color: '#fff',
-        fontSize: 20,
-        fontWeight: 'bold',
+        color: fluent.colors.white,
+        fontSize: 16,
+        fontWeight: '600',
+        letterSpacing: 0.3,
     },
     biometricHint: {
         marginTop: 16,
         textAlign: 'center',
-        color: '#999',
-        fontSize: 13,
+        color: fluent.colors.neutralSecondary,
+        fontSize: 12,
     },
     errorContainer: {
-        backgroundColor: '#fee2e2',
+        backgroundColor: fluent.colors.errorLight,
         borderWidth: 1,
-        borderColor: '#f87171',
+        borderColor: fluent.colors.errorBorder,
         padding: 12,
-        borderRadius: 6,
+        borderRadius: fluent.radius.xs,
         marginBottom: 20,
     },
     errorText: {
-        color: '#b91c1c',
+        color: fluent.colors.error,
         textAlign: 'center',
-        fontWeight: '500',
+        fontWeight: '600',
+        fontSize: 13,
     },
 });
 

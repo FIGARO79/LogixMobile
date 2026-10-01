@@ -16,6 +16,7 @@ import client from '../api/client';
 import ScannerModal from './ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
 
 const ManualCount = () => {
     const [binLocation, setBinLocation] = useState('');
@@ -163,7 +164,7 @@ const ManualCount = () => {
                                 style={styles.scanIconButton}
                                 onPress={() => { setScanTarget('bin'); setScannerOpen(true); }}
                             >
-                                <Icon name="barcode-scan" size={24} color="#354a5f" />
+                                <Icon name="barcode-scan" size={24} color={fluent.colors.neutralPrimary} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -184,7 +185,7 @@ const ManualCount = () => {
                                 style={styles.scanIconButton}
                                 onPress={() => { setScanTarget('item'); setScannerOpen(true); }}
                             >
-                                <Icon name="barcode-scan" size={24} color="#354a5f" />
+                                <Icon name="barcode-scan" size={24} color={fluent.colors.neutralPrimary} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -236,7 +237,7 @@ const ManualCount = () => {
                         </View>
                         <View style={styles.analysisItem}>
                             <Text style={styles.analysisField}>Diferencia</Text>
-                            <Text style={[styles.analysisValue, { color: difference > 0 ? '#2563eb' : difference < 0 ? '#dc2626' : '#16a34a' }]}>
+                            <Text style={[styles.analysisValue, { color: difference > 0 ? fluent.colors.primary : difference < 0 ? fluent.colors.error : fluent.colors.success }]}>
                                 {difference > 0 ? `+${difference}` : difference}
                             </Text>
                         </View>
@@ -247,10 +248,10 @@ const ManualCount = () => {
                             <Icon 
                                 name={isBinMatch ? "check-circle" : "alert-circle"} 
                                 size={20} 
-                                color={isBinMatch ? "#16a34a" : "#dc2626"} 
+                                color={isBinMatch ? fluent.colors.success : fluent.colors.error} 
                             />
                             <View style={styles.binStatusTextContainer}>
-                                <Text style={[styles.binStatusTitle, { color: isBinMatch ? "#15803d" : "#991b1b" }]}>
+                                <Text style={[styles.binStatusTitle, { color: isBinMatch ? fluent.colors.success : fluent.colors.error }]}>
                                     {isBinMatch ? 'UBICACIÓN CORRECTA' : 'DISCREPANCIA DE UBICACIÓN'}
                                 </Text>
                                 {!isBinMatch && (
@@ -287,49 +288,49 @@ const ManualCount = () => {
 
 const styles = StyleSheet.create({
     flex: { flex: 1 },
-    scrollContent: { padding: 16, paddingBottom: 40 },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-    headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-    resetButton: { padding: 6 },
-    resetText: { fontSize: 12, fontWeight: 'bold', color: '#dc2626', letterSpacing: 1 },
-    card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, elevation: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4 },
-    inputGroup: { marginBottom: 16 },
-    label: { fontSize: 12, fontWeight: 'bold', color: '#666', marginBottom: 6, textTransform: 'uppercase' },
+    scrollContent: { padding: 14, paddingBottom: 40 },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+    headerTitle: { fontSize: 16, fontWeight: '600', color: fluent.colors.neutralPrimary },
+    resetButton: { padding: 4 },
+    resetText: { fontSize: 11, fontWeight: '700', color: fluent.colors.error, letterSpacing: 0.5 },
+    card: { backgroundColor: fluent.colors.cardBg, borderRadius: fluent.radius.sm, padding: 16, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
+    inputGroup: { marginBottom: 14 },
+    label: { fontSize: 11, fontWeight: '600', color: fluent.colors.neutralPrimary, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.2 },
     inputRow: { flexDirection: 'row', alignItems: 'center' },
-    input: { flex: 1, backgroundColor: '#f9fafb', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 12, fontSize: 16, color: '#000', fontWeight: '500' },
-    scanIconButton: { padding: 10, marginLeft: 8, backgroundColor: '#f3f4f6', borderRadius: 8, borderWidth: 1, borderColor: '#d1d5db' },
-    descriptionBox: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 16 },
-    descriptionLabel: { fontSize: 10, fontWeight: 'bold', color: '#94a3b8', marginBottom: 4, textTransform: 'uppercase' },
-    descriptionText: { fontSize: 14, fontWeight: 'bold', color: '#1e293b' },
+    input: { flex: 1, backgroundColor: fluent.colors.white, borderWidth: 1, borderColor: fluent.borders.color, borderRadius: fluent.radius.xs, padding: 10, fontSize: 15, color: fluent.colors.neutralPrimary, fontWeight: '600' },
+    scanIconButton: { padding: 9, marginLeft: 8, backgroundColor: fluent.colors.neutralLighter, borderRadius: fluent.radius.xs, borderWidth: 1, borderColor: fluent.borders.color },
+    descriptionBox: { backgroundColor: fluent.colors.neutralLighterAlt, padding: 12, borderRadius: fluent.radius.xs, borderWidth: 1, borderColor: fluent.borders.color, marginBottom: 14 },
+    descriptionLabel: { fontSize: 10, fontWeight: '600', color: fluent.colors.neutralSecondary, marginBottom: 4, textTransform: 'uppercase' },
+    descriptionText: { fontSize: 14, fontWeight: '600', color: fluent.colors.neutralPrimary },
     qtyRow: { flexDirection: 'row', alignItems: 'center' },
-    qtyInput: { textAlign: 'center', fontSize: 20, fontWeight: 'bold' },
-    saveButton: { backgroundColor: '#0854a0', borderRadius: 8, height: 50, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', flex: 1 },
-    saveButtonDisabled: { backgroundColor: '#94a3b8' },
-    saveButtonText: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-    divider: { height: 1, backgroundColor: '#e2e8f0', marginVertical: 20 },
-    analysisLabel: { fontSize: 11, fontWeight: 'bold', color: '#64748b', marginBottom: 12, textAlign: 'center', letterSpacing: 1 },
-    analysisGrid: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: 8, padding: 12 },
+    qtyInput: { textAlign: 'center', fontSize: 20, fontWeight: 'bold', borderColor: fluent.colors.primary, borderWidth: 1.5 },
+    saveButton: { backgroundColor: fluent.colors.primary, borderRadius: fluent.radius.xs, height: 46, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', flex: 1, ...fluent.shadows.card },
+    saveButtonDisabled: { backgroundColor: fluent.colors.neutralTertiaryAlt },
+    saveButtonText: { color: fluent.colors.white, fontSize: 13, fontWeight: '600', letterSpacing: 0.3 },
+    divider: { height: 1, backgroundColor: fluent.colors.neutralLight, marginVertical: 16 },
+    analysisLabel: { fontSize: 11, fontWeight: '600', color: fluent.colors.neutralSecondary, marginBottom: 10, textAlign: 'center', letterSpacing: 0.5 },
+    analysisGrid: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: fluent.colors.neutralLighterAlt, borderRadius: fluent.radius.xs, padding: 12 },
     analysisItem: { alignItems: 'center', flex: 1 },
-    analysisField: { fontSize: 10, color: '#64748b', marginBottom: 4 },
-    analysisValue: { fontSize: 18, fontWeight: '900', color: '#1e293b' },
-    binStatus: { marginTop: 16, padding: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
-    binMatch: { backgroundColor: '#f0fdf4', borderColor: '#bcf0da' },
-    binMismatch: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+    analysisField: { fontSize: 10, color: fluent.colors.neutralSecondary, marginBottom: 4, fontWeight: '500' },
+    analysisValue: { fontSize: 16, fontWeight: '700', color: fluent.colors.neutralPrimary },
+    binStatus: { marginTop: 14, padding: 10, borderRadius: fluent.radius.xs, flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
+    binMatch: { backgroundColor: fluent.colors.successLight, borderColor: fluent.colors.successLight },
+    binMismatch: { backgroundColor: fluent.colors.errorLight, borderColor: fluent.colors.errorBorder },
     binStatusTextContainer: { marginLeft: 10 },
-    binStatusTitle: { fontSize: 12, fontWeight: 'bold' },
-    binStatusSub: { fontSize: 10, color: '#991b1b', marginTop: 2, fontWeight: '500' },
-    infoCard: { marginTop: 20, backgroundColor: '#fff', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#e2e8f0' },
-    infoTitle: { fontSize: 14, fontWeight: 'bold', color: '#333', marginBottom: 8 },
-    infoText: { fontSize: 12, color: '#666', marginBottom: 4 },
-    recentSection: { marginTop: 24 },
-    recentTitle: { fontSize: 11, fontWeight: 'bold', color: '#64748b', marginBottom: 12, letterSpacing: 1 },
-    auditItem: { flexDirection: 'row', backgroundColor: '#fff', padding: 12, borderRadius: 8, marginBottom: 8, borderWidth: 1, borderColor: '#e2e8f0', alignItems: 'center', justifyContent: 'space-between' },
+    binStatusTitle: { fontSize: 11, fontWeight: '700' },
+    binStatusSub: { fontSize: 10, color: fluent.colors.error, marginTop: 2, fontWeight: '500' },
+    infoCard: { marginTop: 16, backgroundColor: fluent.colors.infoLight, borderRadius: fluent.radius.sm, padding: 14, borderWidth: 1, borderColor: fluent.colors.infoBorder },
+    infoTitle: { fontSize: 13, fontWeight: '600', color: fluent.colors.primaryDarker, marginBottom: 6 },
+    infoText: { fontSize: 12, color: fluent.colors.neutralPrimary, marginBottom: 4 },
+    recentSection: { marginTop: 20 },
+    recentTitle: { fontSize: 11, fontWeight: '600', color: fluent.colors.neutralSecondary, marginBottom: 10, letterSpacing: 0.5 },
+    auditItem: { flexDirection: 'row', backgroundColor: fluent.colors.cardBg, padding: 12, borderRadius: fluent.radius.sm, marginBottom: 8, borderWidth: 1, borderColor: fluent.colors.neutralLight, alignItems: 'center', justifyContent: 'space-between', ...fluent.shadows.card },
     auditMain: { flex: 1 },
-    auditCode: { fontSize: 14, fontWeight: 'bold', color: '#0854a0' },
-    auditBin: { fontSize: 12, color: '#64748b', marginTop: 2 },
+    auditCode: { fontSize: 14, fontWeight: '600', color: fluent.colors.primaryDarker },
+    auditBin: { fontSize: 12, color: fluent.colors.neutralSecondary, marginTop: 2 },
     auditSecondary: { alignItems: 'flex-end' },
-    auditQty: { fontSize: 16, fontWeight: 'bold', color: '#1e293b' },
-    auditTime: { fontSize: 10, color: '#94a3b8', marginTop: 2 },
+    auditQty: { fontSize: 16, fontWeight: '700', color: fluent.colors.primary },
+    auditTime: { fontSize: 10, color: fluent.colors.neutralTertiary, marginTop: 2 },
 });
 
 export default ManualCount;

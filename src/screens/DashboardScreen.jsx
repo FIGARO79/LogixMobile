@@ -2,13 +2,15 @@ import React, { useContext, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'react-native';
 import { AuthContext } from '../context/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import fluent from '../theme/fluent';
 
 const allModules = [
-    { id: 'inbound', title: 'Inbound', desc: 'Gestión de Entradas', screen: 'Inbound', permission: 'inbound' },
-    { id: 'counts', title: 'Conteos', desc: 'Cíclico y Manual', screen: 'Counts', params: { initialTab: 'cyclic' }, permission: 'counts' },
-    { id: 'picking', title: 'Picking', desc: 'Auditoría de Picking', screen: 'Picking', permission: 'picking' },
-    { id: 'stock', title: 'Stock', desc: 'Consulta de Inventario', screen: 'Stock', permission: 'stock' },
-    { id: 'w2w', title: 'W2W', desc: 'Toma Físico Wall-to-Wall', screen: 'W2W', permission: ['w2w', 'stock', 'inventory', 'counts'] },
+    { id: 'inbound', title: 'Inbound', desc: 'Gestión de Entradas', screen: 'Inbound', icon: 'truck-delivery-outline', permission: 'inbound' },
+    { id: 'counts', title: 'Conteos', desc: 'Cíclico y Manual', screen: 'Counts', icon: 'clipboard-check-outline', params: { initialTab: 'cyclic' }, permission: 'counts' },
+    { id: 'picking', title: 'Picking', desc: 'Auditoría de Picking', screen: 'Picking', icon: 'dolly', permission: 'picking' },
+    { id: 'stock', title: 'Stock', desc: 'Consulta de Inventario', screen: 'Stock', icon: 'package-variant-closed', permission: 'stock' },
+    { id: 'w2w', title: 'W2W', desc: 'Toma Físico Wall-to-Wall', screen: 'W2W', icon: 'warehouse', permission: ['w2w', 'stock', 'inventory', 'counts'] },
 ];
 
 const DashboardScreen = ({ navigation }) => {
@@ -61,6 +63,9 @@ const DashboardScreen = ({ navigation }) => {
                         activeOpacity={0.7}
                         onPress={() => handleModulePress(module)}
                     >
+                        <View style={styles.iconCircle}>
+                            <Icon name={module.icon || 'view-dashboard'} size={28} color={fluent.colors.primary} />
+                        </View>
                         <Text style={styles.cardTitle}>{module.title}</Text>
                         <Text style={styles.cardDesc}>{module.desc}</Text>
                     </TouchableOpacity>
@@ -73,40 +78,50 @@ const DashboardScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f8f9fa',
+        backgroundColor: fluent.colors.pageBg,
     },
     grid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        padding: 12,
+        padding: 10,
     },
     card: {
-        backgroundColor: '#fff',
-        width: '45%',
-        margin: '2.5%',
-        padding: 20,
-        borderRadius: 16,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
+        backgroundColor: fluent.colors.cardBg,
+        width: '46%',
+        margin: '2%',
+        paddingVertical: 18,
+        paddingHorizontal: 12,
+        borderRadius: fluent.radius.sm,
+        borderWidth: 1,
+        borderColor: fluent.colors.neutralQuaternary,
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: 150,
+        minHeight: 140,
+        ...fluent.shadows.card,
+    },
+    iconCircle: {
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: fluent.colors.primaryLighterAlt,
         borderWidth: 1,
-        borderColor: '#f0f0f0',
+        borderColor: fluent.colors.primaryLight,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 10,
     },
     cardTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        marginBottom: 8,
-        color: '#0070d2',
+        fontSize: 15,
+        fontWeight: '600',
+        marginBottom: 4,
+        color: fluent.colors.neutralPrimary,
+        letterSpacing: 0.2,
     },
     cardDesc: {
-        fontSize: 14,
-        color: '#7f8c8d',
+        fontSize: 12,
+        color: fluent.colors.neutralSecondary,
         textAlign: 'center',
+        lineHeight: 16,
     },
     noAccessContainer: {
         width: '100%',
@@ -115,10 +130,10 @@ const styles = StyleSheet.create({
     },
     noAccessText: {
         textAlign: 'center',
-        fontSize: 16,
-        color: '#e11d48',
-        lineHeight: 24,
-    }
+        fontSize: 14,
+        color: fluent.colors.error,
+        lineHeight: 20,
+    },
 });
 
 export default DashboardScreen;
