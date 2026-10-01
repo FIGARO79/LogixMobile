@@ -19,10 +19,11 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const W2WCount = ({ navigation }) => {
     // Stage & Session Info
-    const [summaryInfo, setSummaryInfo] = useState(null);
     const [stage, setStage] = useState(1); // 1: Conteo Gral, 2: Reconteo, 3: Conciliación
-    const [activeSessionId, setActiveSessionId] = useState(1);
+    const [activeSession, setActiveSession] = useState(null);
+    const [activeSessionId, setActiveSessionId] = useState(null);
     const [loadingSummary, setLoadingSummary] = useState(false);
+    const [loadingSession, setLoadingSession] = useState(false);
 
     // Form Capture State
     const [countedLocation, setCountedLocation] = useState('');
@@ -52,20 +53,65 @@ const W2WCount = ({ navigation }) => {
     // Zebra DataWedge Hardware Scanner Listener
     useDataWedge((code, parsed) => handleScanResult(code, parsed));
 
-    // Fetch Summary & Session Info
+    // Fetch Active Session for User
+    const fetchActiveSession = useCallback(async () => {
+        setLoadingSession(true);
+        try {
+            const res = await client.get('/api/sessions/active');
+            if (res.data && (res.data.id || res.data.session_id)) {
+                const sId = res.data.id || res.data.session_id;
+                setActiveSession(res.data);
+                setActiveSessionId(sId);
+                return res.data;
+            } else {
+                setActiveSession(null);
+                setActiveSessionId(null);
+                return null;
+            }
+        } catch (e) {
+            console.error('Error al obtener sesión activa:', e);
+            setActiveSession(null);
+            setActiveSessionId(null);
+            return null;
+        } finally {
+            setLoadingSession(false);
+        }
+    }, []);
+
+    // Start New Count Session
+    const handleStartSession = async () => {
+        setLoadingSession(true);
+        try {
+            const res = await client.post('/api/sessions/start');
+            if (res.data && (res.data.id || res.data.session_id)) {
+                const sId = res.data.id || res.data.session_id;
+                setActiveSession(res.data);
+                setActiveSessionId(sId);
+                Vibration.vibrate(70);
+                Alert.alert('Éxito', `Sesión #${sId} de inventario iniciada correctamente.`);
+                fetchSummary();
+                return res.data;
+            }
+        } catch (e) {
+            console.error('Error al iniciar sesión:', e);
+            const msg = e.response?.data?.detail || 'No se pudo iniciar la sesión de inventario.';
+            Alert.alert('Error', msg);
+            return null;
+        } finally {
+            setLoadingSession(false);
+        }
+    };
+
+    // Fetch Stage Info
     const fetchSummary = useCallback(async () => {
         setLoadingSummary(true);
         try {
             const res = await client.get('/api/admin/inventory/summary');
             if (res.data) {
-                setSummaryInfo(res.data.stats || null);
                 setStage(res.data.stage !== undefined && res.data.stage !== null ? Number(res.data.stage) : 0);
-                if (res.data.stats?.session_id) {
-                    setActiveSessionId(res.data.stats.session_id);
-                }
             }
         } catch (e) {
-            console.error('Error al obtener resumen W2W:', e);
+            console.error('Error al obtener estado de inventario W2W:', e);
         } finally {
             setLoadingSummary(false);
         }
@@ -88,7 +134,8 @@ const W2WCount = ({ navigation }) => {
 
     useEffect(() => {
         fetchSummary();
-    }, [fetchSummary]);
+        fetchActiveSession();
+    }, [fetchSummary, fetchActiveSession]);
 
     useEffect(() => {
         if (stage === 2) {
@@ -102,6 +149,7 @@ const W2WCount = ({ navigation }) => {
         if (!code) return;
 
         setLoadingItem(true);
+        let shouldFocusQty = false;
         try {
             const res = await client.get(`/api/get_item_for_counting/${encodeURIComponent(code)}`);
             if (res.data) {
@@ -110,7 +158,7 @@ const W2WCount = ({ navigation }) => {
                 setBinSys(res.data.bin_location || 'N/A');
                 setItemData(res.data);
                 Vibration.vibrate(70);
-                setTimeout(() => qtyInputRef.current?.focus(), 150);
+                shouldFocusQty = true;
             }
         } catch (e) {
             console.error('Error buscando artículo:', e);
@@ -125,9 +173,14 @@ const W2WCount = ({ navigation }) => {
             });
             setDescription('HALLAZGO (SIN REGISTRO EN MAESTRO)');
             setBinSys('N/A');
-            setTimeout(() => qtyInputRef.current?.focus(), 150);
+            shouldFocusQty = true;
         } finally {
             setLoadingItem(false);
+            if (shouldFocusQty) {
+                setTimeout(() => {
+                    qtyInputRef.current?.focus();
+                }, 100);
+            }
         }
     };
 
@@ -175,9 +228,30 @@ const W2WCount = ({ navigation }) => {
             return;
         }
 
+        // Verificar sesión activa antes de guardar
+        let currentSessionId = activeSessionId;
+        if (!currentSessionId) {
+            const active = await fetchActiveSession();
+            if (active && (active.id || active.session_id)) {
+                currentSessionId = active.id || active.session_id;
+            }
+        }
+
+        if (!currentSessionId) {
+            Alert.alert(
+                'Sin Sesión Activa',
+                'No tienes una sesión de inventario activa en el servidor. ¿Deseas iniciar una nueva sesión ahora?',
+                [
+                    { text: 'Cancelar', style: 'cancel' },
+                    { text: 'Iniciar Sesión', onPress: () => handleStartSession() }
+                ]
+            );
+            return;
+        }
+
         setIsSaving(true);
         const payload = {
-            session_id: activeSessionId || 1,
+            session_id: currentSessionId,
             item_code: codeClean,
             counted_qty: qtyNum,
             counted_location: locClean,
@@ -216,6 +290,9 @@ const W2WCount = ({ navigation }) => {
             console.error('Error guardando conteo W2W:', e);
             Vibration.vibrate([0, 200, 100, 200]);
             const msg = e.response?.data?.detail || 'No se pudo registrar el conteo W2W.';
+            if (msg.includes('sesión') || msg.includes('cerrada') || msg.includes('existe')) {
+                fetchActiveSession();
+            }
             Alert.alert('Error al Guardar', msg);
         } finally {
             setIsSaving(false);
@@ -273,25 +350,33 @@ const W2WCount = ({ navigation }) => {
                         </View>
                     </View>
 
-                    {summaryInfo && (
-                        <View style={styles.statsRow}>
-                            <View style={styles.statItem}>
-                                <Text style={styles.statLabel}>REGISTROS</Text>
-                                <Text style={styles.statValue}>{summaryInfo.total_counts ?? 0}</Text>
+                    {/* Estado de la Sesión de Conteo */}
+                    {stage > 0 && (
+                        activeSession ? (
+                            <View style={styles.sessionActiveBadgeRow}>
+                                <View style={styles.sessionStatusDot} />
+                                <Text style={styles.sessionActiveText}>
+                                    Sesión #{activeSession.id || activeSession.session_id} activa
+                                    {activeSession.user_username ? ` • ${activeSession.user_username}` : ''}
+                                </Text>
                             </View>
-                            <View style={styles.statItem}>
-                                <Text style={styles.statLabel}>SKUS</Text>
-                                <Text style={styles.statValue}>{summaryInfo.unique_items ?? 0}</Text>
+                        ) : (
+                            <View style={styles.sessionWarningRow}>
+                                <Icon name="alert-circle-outline" size={18} color="#d97706" />
+                                <Text style={styles.sessionWarningText}>Sin sesión de inventario activa</Text>
+                                <TouchableOpacity
+                                    style={styles.startSessionSmallBtn}
+                                    onPress={handleStartSession}
+                                    disabled={loadingSession}
+                                >
+                                    {loadingSession ? (
+                                        <ActivityIndicator size="small" color="#fff" />
+                                    ) : (
+                                        <Text style={styles.startSessionSmallBtnText}>INICIAR SESIÓN</Text>
+                                    )}
+                                </TouchableOpacity>
                             </View>
-                            <View style={styles.statItem}>
-                                <Text style={styles.statLabel}>UBICACIONES</Text>
-                                <Text style={styles.statValue}>{summaryInfo.unique_locations ?? 0}</Text>
-                            </View>
-                            <View style={styles.statItem}>
-                                <Text style={styles.statLabel}>COBERTURA</Text>
-                                <Text style={[styles.statValue, { color: '#0284c7' }]}>{summaryInfo.coverage_percent ?? 0}%</Text>
-                            </View>
-                        </View>
+                        )
                     )}
                 </View>
 
@@ -384,7 +469,7 @@ const W2WCount = ({ navigation }) => {
                                 style={styles.inputBin}
                                 value={countedLocation}
                                 onChangeText={(val) => setCountedLocation(val.toUpperCase())}
-                                placeholder="Ej: A-01-02-A"
+                                placeholder=""
                                 autoCapitalize="characters"
                                 onSubmitEditing={() => itemInputRef.current?.focus()}
                             />
@@ -444,7 +529,6 @@ const W2WCount = ({ navigation }) => {
                             <Text style={styles.itemInfoDesc} numberOfLines={2}>{description}</Text>
                             <View style={styles.itemMetaRow}>
                                 <Text style={styles.itemMetaText}>BIN Sistema: <Text style={styles.metaBold}>{binSys}</Text></Text>
-                                <Text style={styles.itemMetaText}>Stock Teórico: <Text style={styles.metaBold}>{itemData.system_qty ?? 0} uds</Text></Text>
                             </View>
                         </View>
                     )}
@@ -460,6 +544,9 @@ const W2WCount = ({ navigation }) => {
                                 onChangeText={setCountedQty}
                                 placeholder="0"
                                 keyboardType="number-pad"
+                                selectTextOnFocus={true}
+                                returnKeyType="done"
+                                onSubmitEditing={handleSaveCount}
                             />
                         </View>
                     </View>
@@ -633,27 +720,6 @@ const styles = StyleSheet.create({
     badgeTextStage1: { color: '#0369a1' },
     badgeTextStage2: { color: '#b45309' },
     badgeTextStage3: { color: '#15803d' },
-    statsRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
-        paddingTop: 10,
-    },
-    statItem: {
-        alignItems: 'center',
-    },
-    statLabel: {
-        fontSize: 9,
-        fontWeight: 'bold',
-        color: '#64748b',
-    },
-    statValue: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#0f172a',
-        marginTop: 2,
-    },
     recountBanner: {
         backgroundColor: '#fffbeb',
         borderWidth: 1,
@@ -931,6 +997,61 @@ const styles = StyleSheet.create({
     historyTime: {
         fontSize: 10,
         color: '#94a3b8',
+    },
+    sessionActiveBadgeRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ecfdf5',
+        borderWidth: 1,
+        borderColor: '#a7f3d0',
+        borderRadius: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        marginTop: 8,
+        alignSelf: 'flex-start',
+    },
+    sessionStatusDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#10b981',
+        marginRight: 6,
+    },
+    sessionActiveText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#065f46',
+    },
+    sessionWarningRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fffbeb',
+        borderWidth: 1,
+        borderColor: '#fde68a',
+        borderRadius: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        marginTop: 8,
+        justifyContent: 'space-between',
+    },
+    sessionWarningText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#92400e',
+        marginLeft: 4,
+        flex: 1,
+    },
+    startSessionSmallBtn: {
+        backgroundColor: '#0284c7',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 5,
+        marginLeft: 8,
+    },
+    startSessionSmallBtnText: {
+        fontSize: 11,
+        fontWeight: 'bold',
+        color: '#ffffff',
     },
 });
 
