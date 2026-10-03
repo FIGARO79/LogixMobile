@@ -103,6 +103,41 @@ const W2WCount = ({ navigation }) => {
         }
     };
 
+    // Close Count Session
+    const handleCloseSession = () => {
+        const sId = activeSessionId || activeSession?.id || activeSession?.session_id;
+        if (!sId) return;
+
+        Alert.alert(
+            'Cerrar Sesión',
+            `¿Estás seguro de que deseas cerrar la sesión #${sId}?`,
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Cerrar Sesión',
+                    style: 'destructive',
+                    onPress: async () => {
+                        setLoadingSession(true);
+                        try {
+                            const res = await client.post(`/api/sessions/${sId}/close`);
+                            setActiveSession(null);
+                            setActiveSessionId(null);
+                            Vibration.vibrate(70);
+                            Alert.alert('Éxito', res.data?.message || `Sesión #${sId} cerrada correctamente.`);
+                            fetchSummary();
+                        } catch (e) {
+                            console.error('Error al cerrar sesión:', e);
+                            const msg = e.response?.data?.detail || 'No se pudo cerrar la sesión de inventario.';
+                            Alert.alert('Error', msg);
+                        } finally {
+                            setLoadingSession(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     // Fetch Stage Info
     const fetchSummary = useCallback(async () => {
         setLoadingSummary(true);
@@ -348,13 +383,26 @@ const W2WCount = ({ navigation }) => {
                     {/* Estado de la Sesión de Conteo */}
                     {stage > 0 && (
                         activeSession ? (
-                            <View style={styles.sessionActiveBadgeRow}>
+                            <TouchableOpacity
+                                style={styles.sessionActiveBadgeRow}
+                                onPress={handleCloseSession}
+                                disabled={loadingSession}
+                                activeOpacity={0.7}
+                            >
                                 <View style={styles.sessionStatusDot} />
                                 <Text style={styles.sessionActiveText}>
                                     Sesión #{activeSession.id || activeSession.session_id} activa
                                     {activeSession.user_username ? ` • ${activeSession.user_username}` : ''}
                                 </Text>
-                            </View>
+                                {loadingSession ? (
+                                    <ActivityIndicator size="small" color="#065f46" style={{ marginLeft: 6 }} />
+                                ) : (
+                                    <View style={styles.sessionClosePill}>
+                                        <Icon name="close" size={12} color="#065f46" />
+                                        <Text style={styles.sessionClosePillText}>Cerrar</Text>
+                                    </View>
+                                )}
+                            </TouchableOpacity>
                         ) : (
                             <View style={styles.sessionWarningRow}>
                                 <Icon name="alert-circle-outline" size={18} color="#d97706" />
@@ -1003,6 +1051,23 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '600',
         color: fluent.colors.success,
+    },
+    sessionClosePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#d1fae5',
+        borderWidth: 1,
+        borderColor: '#a7f3d0',
+        borderRadius: 4,
+        paddingHorizontal: 5,
+        paddingVertical: 2,
+        marginLeft: 8,
+    },
+    sessionClosePillText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#065f46',
+        marginLeft: 2,
     },
     sessionWarningRow: {
         flexDirection: 'row',
