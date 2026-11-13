@@ -1,15 +1,19 @@
 import React from 'react';
-import {
-    View,
-    StyleSheet,
-} from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import W2WCount from '../components/W2WCount';
 import fluent from '../theme/fluent';
+import type { RootStackParamList } from '../navigation/AppNavigator';
 
-const W2WScreen = ({ navigation }) => {
+type Props = NativeStackScreenProps<RootStackParamList, 'W2W'>;
+
+const W2WScreen: React.FC<Props> = ({ navigation }) => {
     return (
-        <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
+        <SafeAreaView
+            style={styles.container}
+            edges={['right', 'bottom', 'left']}
+        >
             <View style={styles.content}>
                 <W2WCount navigation={navigation} />
             </View>

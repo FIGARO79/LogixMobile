@@ -1,16 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+export interface AuditLogEntry {
+    timestamp: string;
+    user: string;
+    action: string;
+    details: Record<string, unknown>;
+}
+
 /**
  * Audit Logger: Guarda eventos críticos localmente para trazabilidad.
- * 
- * @param {string} user Usuario que realiza la acción.
- * @param {string} action Acción realizada (ej. LOGIN, PICKING, SLOT_MOVE).
- * @param {object} details Información extra relevante.
+ *
+ * @param user Usuario que realiza la acción.
+ * @param action Acción realizada (ej. LOGIN, PICKING, SLOT_MOVE).
+ * @param details Información extra relevante.
  */
-const logAudit = async (user, action, details = {}) => {
+const logAudit = async (
+    user: string,
+    action: string,
+    details: Record<string, unknown> = {}
+): Promise<void> => {
     try {
         const timestamp = new Date().toISOString();
-        const logEntry = {
+        const logEntry: AuditLogEntry = {
             timestamp,
             user,
             action,
@@ -19,28 +30,30 @@ const logAudit = async (user, action, details = {}) => {
 
         // Recuperar logs existentes (mantenemos los últimos 100)
         const existingLogsStr = await AsyncStorage.getItem('audit_logs');
-        const existingLogs = existingLogsStr ? JSON.parse(existingLogsStr) : [];
-        
+        const existingLogs: AuditLogEntry[] = existingLogsStr
+            ? JSON.parse(existingLogsStr)
+            : [];
+
         const updatedLogs = [logEntry, ...existingLogs].slice(0, 100);
-        
+
         await AsyncStorage.setItem('audit_logs', JSON.stringify(updatedLogs));
-        
+
         console.log(`[AUDIT] ${timestamp} | ${user} | ${action}`, details);
     } catch (error) {
         console.error('Error guardando log de auditoría:', error);
     }
 };
 
-const getAuditLogs = async () => {
+const getAuditLogs = async (): Promise<AuditLogEntry[]> => {
     try {
         const logsStr = await AsyncStorage.getItem('audit_logs');
         return logsStr ? JSON.parse(logsStr) : [];
-    } catch (e) {
+    } catch {
         return [];
     }
 };
 
-const clearAuditLogs = async () => {
+const clearAuditLogs = async (): Promise<void> => {
     await AsyncStorage.removeItem('audit_logs');
 };
 

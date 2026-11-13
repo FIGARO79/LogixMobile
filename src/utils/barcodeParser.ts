@@ -4,12 +4,54 @@
  * y códigos de barras estándar (EAN-13, Code-128, Code-39, UPC, etc.)
  */
 
+export interface ParsedBarcode {
+    raw: string;
+    itemCode: string;
+    rawItemCode: string;
+    lot?: string;
+    lotNumber?: string;
+    serial?: string;
+    serialNumber?: string;
+    quantity?: number;
+    expirationDate?: string;
+    countryOfOrigin?: string;
+    isGS1: boolean;
+    isQR: boolean;
+    isMultiField: boolean;
+    additionalData: Record<string, unknown>;
+}
+
+interface InternalParsedResult {
+    isGS1?: boolean;
+    isQR?: boolean;
+    isMultiField: boolean;
+    gtin?: string;
+    rawItemCode?: string;
+    itemCode?: string;
+    lot?: string;
+    serial?: string;
+    quantity?: number;
+    expirationDate?: string;
+    countryOfOrigin?: string;
+    additionalData: Record<string, unknown>;
+}
+
+interface GS1AISpec {
+    ai: string;
+    key: string;
+    length: number | null;
+    maxLength?: number;
+    label: string;
+}
+
 /**
  * Elimina prefijos AIM Symbology Identifier (ISO/IEC 15424) de escáneres (ej. "]C1", "]e0", "]d2", "]Q3", "]Q")
  */
-const cleanAIMFlag = (str) => {
+const cleanAIMFlag = (str: unknown): string => {
     if (!str) return '';
-    return String(str).replace(/^\][A-Za-z0-9]{1,2}/, '').trim();
+    return String(str)
+        .replace(/^\][A-Za-z0-9]{1,2}/, '')
+        .trim();
 };
 
 /**
@@ -19,9 +61,9 @@ const cleanAIMFlag = (str) => {
  * (exactamente 14 dígitos numéricos). Para cualquier otro código (ej. SKU "00072080"),
  * los ceros iniciales se preservan para coincidir con el código en la BD del WMS.
  */
-export const normalizeItemCode = (code) => {
+export const normalizeItemCode = (code: unknown): string => {
     if (!code) return '';
-    let str = cleanAIMFlag(code);
+    const str = cleanAIMFlag(code);
 
     // Solo eliminar ceros iniciales de packaging para GTIN-14 (exactamente 14 dígitos)
     // El GTIN-14 usa los primeros dígitos como indicador de packaging, no como parte del ítem
@@ -34,7 +76,7 @@ export const normalizeItemCode = (code) => {
 /**
  * Formatea fechas GS1 YYMMDD a YYYY-MM-DD
  */
-const formatGS1Date = (yymmdd) => {
+const formatGS1Date = (yymmdd: unknown): string | undefined => {
     if (!yymmdd || typeof yymmdd !== 'string') return undefined;
     const clean = yymmdd.trim();
     if (clean.length === 6 && /^\d{6}$/.test(clean)) {
@@ -49,7 +91,7 @@ const formatGS1Date = (yymmdd) => {
 /**
  * Tabla de Identificadores de Aplicación (AIs) GS1 comunes.
  */
-const GS1_AIS = [
+const GS1_AIS: GS1AISpec[] = [
     { ai: '01', key: 'gtin', length: 14, label: 'GTIN' },
     { ai: '02', key: 'contentGtin', length: 14, label: 'GTIN del Contenido' },
     { ai: '10', key: 'lot', length: null, maxLength: 20, label: 'Lote' },
@@ -68,10 +110,14 @@ const GS1_AIS = [
 /**
  * Parsea una cadena de texto formateada con paréntesis GS1. Ej: (01)07701234567890(10)LOTE123(17)261231
  */
-const parseGS1Parentheses = (rawStr) => {
-    const parenRegex = /\((01|02|10|11|13|15|17|21|30|37|240|400|422)\)([^\(\)]+)/g;
-    const result = { isGS1: false, isMultiField: false, additionalData: {} };
-    let match;
+const parseGS1Parentheses = (rawStr: string): InternalParsedResult | null => {
+    const parenRegex = /\((01|02|10|11|13|15|17|21|30|37|240|400|422)\)([^()]+)/g;
+    const result: InternalParsedResult = {
+        isGS1: false,
+        isMultiField: false,
+        additionalData: {},
+    };
+    let match: RegExpExecArray | null;
 
     while ((match = parenRegex.exec(rawStr)) !== null) {
         result.isGS1 = true;
@@ -79,7 +125,7 @@ const parseGS1Parentheses = (rawStr) => {
         const ai = match[1];
         const val = match[2].trim();
 
-        const spec = GS1_AIS.find(item => item.ai === ai);
+        const spec = GS1_AIS.find((item) => item.ai === ai);
         if (spec) {
             if (spec.key === 'gtin' || spec.key === 'additionalItemCode') {
                 result.rawItemCode = val;
@@ -108,8 +154,8 @@ const parseGS1Parentheses = (rawStr) => {
 /**
  * Parsea una cadena GS1 pura con o sin FNC1 (\u001d / \x1d). Ej: 010770123456789010LOTE123\x1d17251231
  */
-const parseGS1Stream = (rawStr) => {
-    let clean = cleanAIMFlag(rawStr);
+const parseGS1Stream = (rawStr: string): InternalParsedResult | null => {
+    const clean = cleanAIMFlag(rawStr);
 
     if (!clean.startsWith('01') || clean.length < 16) {
         return null;
@@ -120,25 +166,25 @@ const parseGS1Stream = (rawStr) => {
         return null;
     }
 
-    const result = {
+    const result: InternalParsedResult = {
         isGS1: true,
         isMultiField: true,
-        gtin: gtin,
+        gtin,
         rawItemCode: gtin,
         itemCode: normalizeItemCode(gtin),
-        additionalData: { gtin }
+        additionalData: { gtin },
     };
 
-    let remainder = clean.substring(16);
+    const remainder = clean.substring(16);
     const fnc1Char = '\u001d';
     const parts = remainder.split(new RegExp(`[${fnc1Char}\\x1d]`));
 
-    for (let part of parts) {
+    for (const part of parts) {
         if (!part) continue;
         let pos = 0;
         while (pos < part.length) {
             let matched = false;
-            for (let spec of GS1_AIS) {
+            for (const spec of GS1_AIS) {
                 if (spec.ai !== '01' && part.startsWith(spec.ai, pos)) {
                     pos += spec.ai.length;
                     let val = '';
@@ -153,9 +199,13 @@ const parseGS1Stream = (rawStr) => {
                     if (val) {
                         if (spec.key === 'lot') result.lot = val;
                         else if (spec.key === 'serial') result.serial = val;
-                        else if (spec.key === 'expirationDate') result.expirationDate = formatGS1Date(val);
-                        else if (spec.key === 'quantity') result.quantity = parseFloat(val) || undefined;
-                        else if (spec.key === 'countryOfOrigin') result.countryOfOrigin = val;
+                        else if (spec.key === 'expirationDate') {
+                            result.expirationDate = formatGS1Date(val);
+                        } else if (spec.key === 'quantity') {
+                            result.quantity = parseFloat(val) || undefined;
+                        } else if (spec.key === 'countryOfOrigin') {
+                            result.countryOfOrigin = val;
+                        }
                         result.additionalData[spec.key] = val;
                     }
                     matched = true;
@@ -174,20 +224,34 @@ const parseGS1Stream = (rawStr) => {
 /**
  * Parsea un código QR estructurado (JSON, GS1 Digital Link URL, Delimitado por |, ;, \t, \n, ASCII 29, o #)
  */
-const parseQRPayload = (rawStr) => {
+const parseQRPayload = (rawStr: string): InternalParsedResult | null => {
     const trimmed = cleanAIMFlag(rawStr);
 
     // 1. Probar formato JSON
     if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
         try {
-            const data = JSON.parse(trimmed);
-            const itemCodeRaw = data.sku || data.item_code || data.itemCode || data.item || data.code || data.part_number || data.pn || data.gtin || data.id;
+            const data = JSON.parse(trimmed) as Record<string, unknown>;
+            const itemCodeRaw =
+                data.sku ||
+                data.item_code ||
+                data.itemCode ||
+                data.item ||
+                data.code ||
+                data.part_number ||
+                data.pn ||
+                data.gtin ||
+                data.id;
             if (itemCodeRaw) {
                 const itemCodeStr = String(itemCodeRaw).trim();
                 const lotVal = data.lot || data.lote || data.batch || undefined;
                 const serialVal = data.serial || data.sn || data.serie || undefined;
                 const qtyVal = data.quantity || data.qty || data.cantidad || data.cant;
-                const expVal = data.expirationDate || data.expiration_date || data.exp || data.vencimiento || undefined;
+                const expVal =
+                    data.expirationDate ||
+                    data.expiration_date ||
+                    data.exp ||
+                    data.vencimiento ||
+                    undefined;
 
                 return {
                     isQR: true,
@@ -196,26 +260,33 @@ const parseQRPayload = (rawStr) => {
                     itemCode: normalizeItemCode(itemCodeStr),
                     lot: lotVal ? String(lotVal) : undefined,
                     serial: serialVal ? String(serialVal) : undefined,
-                    quantity: qtyVal !== undefined ? parseFloat(qtyVal) : undefined,
+                    quantity: qtyVal !== undefined ? parseFloat(String(qtyVal)) : undefined,
                     expirationDate: expVal ? formatGS1Date(String(expVal)) : undefined,
                     additionalData: data,
                 };
             }
-        } catch (e) {
+        } catch {
             // Ignorar si no es JSON válido
         }
     }
 
     // 2. Probar formato GS1 Digital Link URL (ej: https://id.gs1.org/01/07701234567890/10/LOT123/17/261231)
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.includes('/01/')) {
+    if (
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.includes('/01/')
+    ) {
         try {
             const urlString = trimmed.startsWith('http') ? trimmed : `https://${trimmed}`;
             const url = new URL(urlString);
-            const pathParts = url.pathname.split('/').filter(Boolean);
-            let gtinVal = null;
-            let lotVal = null;
-            let expVal = null;
-            let serialVal = null;
+            const pathname =
+                (url as unknown as { pathname?: string }).pathname ??
+                urlString.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0];
+            const pathParts = pathname.split('/').filter(Boolean);
+            let gtinVal: string | null = null;
+            let lotVal: string | null = null;
+            let expVal: string | null = null;
+            let serialVal: string | null = null;
 
             for (let i = 0; i < pathParts.length; i += 2) {
                 const ai = pathParts[i];
@@ -237,33 +308,42 @@ const parseQRPayload = (rawStr) => {
                     lot: lotVal || undefined,
                     serial: serialVal || undefined,
                     expirationDate: expVal ? formatGS1Date(expVal) : undefined,
-                    additionalData: { gtin: gtinVal, lot: lotVal, serial: serialVal, expirationDate: expVal }
+                    additionalData: {
+                        gtin: gtinVal,
+                        lot: lotVal,
+                        serial: serialVal,
+                        expirationDate: expVal,
+                    },
                 };
             }
-        } catch (e) {
+        } catch {
             // Ignorar error de URL y continuar
         }
     }
 
     // 3. Probar formato delimitado por '#' con prefijo de proveedor/planta (+Q...) e identificadores GS1 (#10, #21, #422...)
     if (trimmed.includes('#')) {
-        const parts = trimmed.split('#').map(p => p.trim()).filter(Boolean);
+        const parts = trimmed
+            .split('#')
+            .map((p) => p.trim())
+            .filter(Boolean);
         if (parts.length > 0) {
-            let seg0 = parts[0];
-            let rawCode = seg0;
+            const seg0 = parts[0];
+            const rawCode = seg0;
             let extractedItemCode = '';
 
             // Extraer el código de ítem / SKU eliminando los primeros 6 caracteres si empieza con '+' (ej: "+Q3240012345")
             if (seg0.startsWith('+')) {
-                extractedItemCode = seg0.length > 6 ? seg0.substring(6) : seg0.substring(1);
+                extractedItemCode =
+                    seg0.length > 6 ? seg0.substring(6) : seg0.substring(1);
             } else {
                 extractedItemCode = normalizeItemCode(seg0);
             }
 
-            let lotVal = undefined;
-            let serialVal = undefined;
-            let countryVal = undefined;
-            const addData = { rawSeg0: seg0 };
+            let lotVal: string | undefined;
+            let serialVal: string | undefined;
+            let countryVal: string | undefined;
+            const addData: Record<string, unknown> = { rawSeg0: seg0 };
 
             for (let i = 1; i < parts.length; i++) {
                 const part = parts[i];
@@ -300,23 +380,55 @@ const parseQRPayload = (rawStr) => {
 
     // 4. Probar formato delimitado por '|', ';', '\t', '\n' o ASCII 29 (\x1D) (ej: SKU123|LOTE456|10 o SKU:SKU123;LOT:LOTE456)
     const gsClean = trimmed.replace(/\x1D/g, '|');
-    if (gsClean.includes('|') || gsClean.includes(';') || gsClean.includes('\t') || gsClean.includes('\n')) {
-        const delimiter = gsClean.includes('|') ? '|' : (gsClean.includes(';') ? ';' : (gsClean.includes('\t') ? '\t' : '\n'));
-        const parts = gsClean.split(delimiter).map(p => p.trim()).filter(Boolean);
+    if (
+        gsClean.includes('|') ||
+        gsClean.includes(';') ||
+        gsClean.includes('\t') ||
+        gsClean.includes('\n')
+    ) {
+        const delimiter = gsClean.includes('|')
+            ? '|'
+            : gsClean.includes(';')
+              ? ';'
+              : gsClean.includes('\t')
+                ? '\t'
+                : '\n';
+        const parts = gsClean
+            .split(delimiter)
+            .map((p) => p.trim())
+            .filter(Boolean);
 
         if (parts.length > 1) {
-            const parsedObj = {};
-            let extractedCode = null;
-            let rawCode = null;
+            const parsedObj: {
+                lot?: string;
+                serial?: string;
+                quantity?: number;
+                expirationDate?: string;
+                [key: string]: unknown;
+            } = {};
+            let extractedCode: string | null = null;
+            let rawCode: string | null = null;
 
             // Intentar detectar pares Clave:Valor (ej: SKU:ITEM123 | LOT:LOTE99)
             for (const part of parts) {
-                const kvMatch = part.match(/^(SKU|ITEM|CODE|ITEM_CODE|GTIN|PN|P\/N|LOT|LOTE|BATCH|QTY|QUANTITY|CANT|EXP|SN|SERIAL|SERIE):\s*(.+)$/i);
+                const kvMatch = part.match(
+                    /^(SKU|ITEM|CODE|ITEM_CODE|GTIN|PN|P\/N|LOT|LOTE|BATCH|QTY|QUANTITY|CANT|EXP|SN|SERIAL|SERIE):\s*(.+)$/i
+                );
                 if (kvMatch) {
                     const keyUpper = kvMatch[1].toUpperCase();
                     const val = kvMatch[2].trim();
 
-                    if (['SKU', 'ITEM', 'CODE', 'ITEM_CODE', 'GTIN', 'PN', 'P/N'].includes(keyUpper)) {
+                    if (
+                        [
+                            'SKU',
+                            'ITEM',
+                            'CODE',
+                            'ITEM_CODE',
+                            'GTIN',
+                            'PN',
+                            'P/N',
+                        ].includes(keyUpper)
+                    ) {
                         rawCode = val;
                         extractedCode = normalizeItemCode(val);
                     } else if (['LOT', 'LOTE', 'BATCH'].includes(keyUpper)) {
@@ -337,7 +449,9 @@ const parseQRPayload = (rawStr) => {
                 rawCode = parts[0];
                 extractedCode = normalizeItemCode(parts[0]);
                 if (parts[1]) parsedObj.lot = parts[1];
-                if (parts[2] && !isNaN(parseFloat(parts[2]))) parsedObj.quantity = parseFloat(parts[2]);
+                if (parts[2] && !isNaN(parseFloat(parts[2]))) {
+                    parsedObj.quantity = parseFloat(parts[2]);
+                }
             }
 
             if (extractedCode) {
@@ -361,11 +475,11 @@ const parseQRPayload = (rawStr) => {
 
 /**
  * Función principal para escanear y procesar cualquier código de barras o QR.
- * 
- * @param {string} rawInput Texto crudo recibido del escáner (DataWedge o Cámara).
- * @returns {object} Objeto procesado con itemCode, rawItemCode, lot, serial, quantity, etc.
+ *
+ * @param rawInput Texto crudo recibido del escáner (DataWedge o Cámara).
+ * @returns Objeto procesado con itemCode, rawItemCode, lot, serial, quantity, etc.
  */
-export const parseBarcode = (rawInput) => {
+export const parseBarcode = (rawInput: string | null | undefined): ParsedBarcode => {
     if (!rawInput) {
         return {
             raw: '',
@@ -382,7 +496,10 @@ export const parseBarcode = (rawInput) => {
     const cleanStr = cleanAIMFlag(rawStr);
 
     // 1. Probar parseo GS1 con paréntesis: (01)0770123...
-    if (cleanStr.includes('(01)') || (cleanStr.startsWith('(') && cleanStr.includes(')'))) {
+    if (
+        cleanStr.includes('(01)') ||
+        (cleanStr.startsWith('(') && cleanStr.includes(')'))
+    ) {
         const gs1Par = parseGS1Parentheses(cleanStr);
         if (gs1Par && gs1Par.itemCode) {
             return {
@@ -405,7 +522,12 @@ export const parseBarcode = (rawInput) => {
     }
 
     // 2. Probar parseo GS1 Stream / FNC1: 010770123456789010LOTE...
-    if (cleanStr.startsWith('01') || rawStr.startsWith(']C1') || cleanStr.includes('\u001d') || cleanStr.includes('\x1d')) {
+    if (
+        cleanStr.startsWith('01') ||
+        rawStr.startsWith(']C1') ||
+        cleanStr.includes('\u001d') ||
+        cleanStr.includes('\x1d')
+    ) {
         const gs1Stream = parseGS1Stream(cleanStr);
         if (gs1Stream && gs1Stream.itemCode) {
             return {

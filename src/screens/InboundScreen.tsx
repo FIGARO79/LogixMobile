@@ -10,18 +10,52 @@ import {
     Alert,
     KeyboardAvoidingView,
     Platform,
-    Vibration
+    Vibration,
+    ListRenderItem,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import client from '../api/client';
 import ScannerModal from '../components/ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import fluent from '../theme/fluent';
+import type { RootStackParamList } from '../navigation/AppNavigator';
 
+type Props = NativeStackScreenProps<RootStackParamList, 'Inbound'>;
 
-const InboundScreen = ({ navigation }) => {
+interface InboundItemData {
+    itemCode: string;
+    description?: string;
+    itemType?: string;
+    binLocation?: string;
+    defaultQtyGrn?: number;
+    xdockTotal?: number;
+    xdockPending?: number;
+    suggestedBin?: string;
+    is_ai_prediction?: boolean;
+    error?: string;
+}
+
+interface InboundLog {
+    id: number;
+    importReference: string;
+    waybill: string;
+    itemCode: string;
+    itemDescription?: string;
+    relocatedBin?: string;
+    binLocation?: string;
+    qtyReceived: number;
+    difference?: number;
+}
+
+interface LookupReferenceResponse {
+    import_ref?: string;
+    waybill?: string;
+}
+
+const InboundScreen: React.FC<Props> = () => {
     // Form State
     const [importRef, setImportRef] = useState('');
     const [waybill, setWaybill] = useState('');
@@ -30,12 +64,12 @@ const InboundScreen = ({ navigation }) => {
     const [relocatedBin, setRelocatedBin] = useState('');
 
     // Data State
-    const [itemData, setItemData] = useState(null);
-    const [logs, setLogs] = useState([]);
-    const [allLogs, setAllLogs] = useState([]); // Cache de todos los logs para lazy load local
+    const [itemData, setItemData] = useState<InboundItemData | null>(null);
+    const [logs, setLogs] = useState<InboundLog[]>([]);
+    const [allLogs, setAllLogs] = useState<InboundLog[]>([]); // Cache de todos los logs para lazy load local
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [editId, setEditId] = useState(null);
+    const [editId, setEditId] = useState<number | null>(null);
 
     // UI & Pagination State
     const [scannerOpen, setScannerOpen] = useState(false);
@@ -46,18 +80,10 @@ const InboundScreen = ({ navigation }) => {
 
     const LIMIT = 20;
 
-    // Integración de escaneo por hardware (Zebra)
-    useDataWedge(handleScan);
-
-    const importRefInputRef = useRef(null);
-    const waybillRef = useRef(null);
-    const quantityRef = useRef(null);
-    const itemCodeRef = useRef(null);
-
-    useEffect(() => {
-        loadLogs(true);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []); // Solo al montar
+    const importRefInputRef = useRef<TextInput | null>(null);
+    const waybillRef = useRef<TextInput | null>(null);
+    const quantityRef = useRef<TextInput | null>(null);
+    const itemCodeRef = useRef<TextInput | null>(null);
 
     const loadLogs = useCallback(async (reset = false) => {
         if (logsLoading || (!hasMore && !reset)) return;
@@ -69,7 +95,7 @@ const InboundScreen = ({ navigation }) => {
 
             // Si es reset o no tenemos datos, consultamos al servidor
             if (reset || allLogs.length === 0) {
-                const res = await client.get('/api/get_logs');
+                const res = await client.get<InboundLog[]>('/api/get_logs');
                 dataToUse = Array.isArray(res.data) ? res.data : [];
                 setAllLogs(dataToUse);
                 currentOffset = 0;
@@ -77,7 +103,7 @@ const InboundScreen = ({ navigation }) => {
 
             // Lazy load local: tomamos solo el siguiente bloque
             const nextBatch = dataToUse.slice(currentOffset, currentOffset + LIMIT);
-            
+
             if (reset) {
                 setLogs(nextBatch);
                 setOffset(LIMIT);
@@ -85,7 +111,7 @@ const InboundScreen = ({ navigation }) => {
             } else {
                 setLogs(prev => [...prev, ...nextBatch]);
                 setOffset(prev => prev + LIMIT);
-                setHasMore(dataToUse.length > (currentOffset + LIMIT));
+                setHasMore(dataToUse.length > currentOffset + LIMIT);
             }
         } catch (e) {
             console.error('Error loading logs', e);
@@ -94,11 +120,16 @@ const InboundScreen = ({ navigation }) => {
         }
     }, [allLogs, hasMore, logsLoading, offset]);
 
-    const handleLookupReference = async (type, value) => {
+    useEffect(() => {
+        loadLogs(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // Solo al montar
+
+    const handleLookupReference = async (type: 'waybill' | 'import_ref', value: string) => {
         if (!value || editId) return;
         try {
             const params = type === 'waybill' ? `waybill=${encodeURIComponent(value)}` : `import_ref=${encodeURIComponent(value)}`;
-            const res = await client.get(`/api/inbound/lookup_reference?${params}`);
+            const res = await client.get<LookupReferenceResponse>(`/api/inbound/lookup_reference?${params}`);
             const data = res.data;
             if (type === 'waybill') {
                 if (data.import_ref) setImportRef(data.import_ref);
@@ -120,7 +151,7 @@ const InboundScreen = ({ navigation }) => {
         }
     };
 
-    const findItem = useCallback(async (code = itemCode) => {
+    const findItem = useCallback(async (code: string = itemCode) => {
         if (!code || !importRef) {
             Vibration.vibrate([0, 100, 50, 100]);
             Alert.alert('Faltan Datos', 'Ingrese Import Reference e Item Code');
@@ -129,7 +160,7 @@ const InboundScreen = ({ navigation }) => {
 
         setLoading(true);
         try {
-            const res = await client.get(`/api/find_item/${encodeURIComponent(code)}/${encodeURIComponent(importRef)}`);
+            const res = await client.get<InboundItemData>(`/api/find_item/${encodeURIComponent(code)}/${encodeURIComponent(importRef)}`);
             const data = res.data;
 
             if (data.error) {
@@ -142,7 +173,7 @@ const InboundScreen = ({ navigation }) => {
                 if (!editId) setQuantity('');
                 setTimeout(() => quantityRef.current?.focus(), 300);
             }
-        } catch (e) {
+        } catch {
             Vibration.vibrate([0, 200, 100, 200]);
             Alert.alert('✗ Error', 'Ítem no encontrado en esta referencia.');
             setItemData(null);
@@ -151,7 +182,7 @@ const InboundScreen = ({ navigation }) => {
         }
     }, [itemCode, importRef, editId]);
 
-    const handleScan = useCallback((code) => {
+    const handleScan = useCallback((code: string) => {
         setScannerOpen(false);
         const parsed = parseBarcode(code);
         const upperCode = (parsed?.itemCode || code).trim().toUpperCase();
@@ -161,9 +192,21 @@ const InboundScreen = ({ navigation }) => {
         }
     }, [importRef, findItem]);
 
+    // Integración de escaneo por hardware (Zebra)
+    useDataWedge(handleScan);
+
+    const resetForm = () => {
+        setEditId(null);
+        setItemCode('');
+        setQuantity('');
+        setRelocatedBin('');
+        setItemData(null);
+    };
+
     const handleSaveLog = async () => {
         if (!itemData) return;
-        if (!quantity || parseInt(quantity) < 1) {
+        const parsedQty = parseInt(quantity, 10);
+        if (!quantity || Number.isNaN(parsedQty) || parsedQty < 1) {
             Alert.alert('Error', 'Ingrese una cantidad válida');
             return;
         }
@@ -173,23 +216,23 @@ const InboundScreen = ({ navigation }) => {
             if (editId) {
                 await client.put(`/api/update_log/${editId}`, {
                     waybill: waybill.toUpperCase(),
-                    qtyReceived: parseInt(quantity),
-                    relocatedBin: relocatedBin.toUpperCase()
+                    qtyReceived: parsedQty,
+                    relocatedBin: relocatedBin.toUpperCase(),
                 });
             } else {
                 await client.post('/api/add_log', {
                     importReference: importRef.toUpperCase(),
                     waybill: waybill.toUpperCase(),
                     itemCode: itemData.itemCode,
-                    quantity: parseInt(quantity),
-                    relocatedBin: relocatedBin.toUpperCase()
+                    quantity: parsedQty,
+                    relocatedBin: relocatedBin.toUpperCase(),
                 });
             }
             Vibration.vibrate(100);
             loadLogs(true);
             resetForm();
             Alert.alert('Éxito', editId ? 'Registro actualizado' : 'Registro añadido');
-        } catch (e) {
+        } catch {
             Vibration.vibrate([0, 200, 100, 200]);
             Alert.alert('Error', 'No se pudo guardar el registro');
         } finally {
@@ -197,7 +240,7 @@ const InboundScreen = ({ navigation }) => {
         }
     };
 
-    const handleDelete = (id) => {
+    const handleDelete = (id: number) => {
         Alert.alert('Confirmar', '¿Eliminar registro?', [
             { text: 'Cancelar', style: 'cancel' },
             {
@@ -208,47 +251,37 @@ const InboundScreen = ({ navigation }) => {
                         await client.delete(`/api/delete_log/${id}`);
                         Vibration.vibrate(50);
                         loadLogs(true);
-                    } catch (e) {
+                    } catch {
                         Alert.alert('Error', 'No se pudo eliminar');
                     }
-                }
-            }
+                },
+            },
         ]);
     };
 
-    const startEdit = async (log) => {
+    const startEdit = async (log: InboundLog) => {
         setEditId(log.id);
         setImportRef(log.importReference);
         setWaybill(log.waybill);
         setItemCode(log.itemCode);
         setQuantity(String(log.qtyReceived));
         setRelocatedBin(log.relocatedBin || '');
-        
+
         try {
-            const res = await client.get(`/api/find_item/${encodeURIComponent(log.itemCode)}/${encodeURIComponent(log.importReference)}`);
+            const res = await client.get<InboundItemData>(`/api/find_item/${encodeURIComponent(log.itemCode)}/${encodeURIComponent(log.importReference)}`);
             setItemData(res.data);
             Vibration.vibrate(50);
-        } catch (e) {}
+        } catch {}
     };
 
-    const resetForm = () => {
-        setEditId(null);
-        setItemCode('');
-        setQuantity('');
-        setRelocatedBin('');
-        setItemData(null);
-    };
-
-    const diff = itemData ? (parseInt(quantity || 0) - (itemData.defaultQtyGrn || 0)) : 0;
-
-    const renderLog = ({ item }) => {
+    const renderLog: ListRenderItem<InboundLog> = ({ item }) => {
         const logDiff = item.difference || 0;
         return (
             <View style={styles.logCard}>
                 <View style={styles.logHeader}>
                     <View style={styles.logInfo}>
-                        <Text style={styles.logItemCode}>{item.itemCode}</Text>
-                        <Text style={styles.logDescription} numberOfLines={1}>{item.itemDescription}</Text>
+                        <Text selectable style={styles.logItemCode}>{item.itemCode}</Text>
+                        <Text selectable style={styles.logDescription} numberOfLines={1}>{item.itemDescription}</Text>
                     </View>
                     <View style={styles.logActions}>
                         <TouchableOpacity onPress={() => startEdit(item)} style={styles.actionButton}>
@@ -262,15 +295,15 @@ const InboundScreen = ({ navigation }) => {
                 <View style={styles.logDetails}>
                     <View style={[styles.logDetail, { flex: 1.2 }]}>
                         <Text style={styles.logLabel}>REF</Text>
-                        <Text style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.importReference || '-'}</Text>
+                        <Text selectable style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.importReference || '-'}</Text>
                     </View>
                     <View style={[styles.logDetail, { flex: 1.2 }]}>
                         <Text style={styles.logLabel}>WB</Text>
-                        <Text style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.waybill || '-'}</Text>
+                        <Text selectable style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.waybill || '-'}</Text>
                     </View>
                     <View style={[styles.logDetail, { flex: 1.2 }]}>
                         <Text style={styles.logLabel}>BIN</Text>
-                        <Text style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.relocatedBin || item.binLocation || '-'}</Text>
+                        <Text selectable style={styles.logValue} numberOfLines={1} ellipsizeMode="tail">{item.relocatedBin || item.binLocation || '-'}</Text>
                     </View>
                     <View style={[styles.logDetail, { flex: 0.8, alignItems: 'center' }]}>
                         <Text style={styles.logLabel}>QTY</Text>
@@ -298,7 +331,7 @@ const InboundScreen = ({ navigation }) => {
                             <Text style={styles.inputLabel}>Import Reference</Text>
                             <TextInput
                                 ref={importRefInputRef}
-                                style={[styles.input, editId && styles.inputDisabled, styles.monoText]}
+                                style={[styles.input, Boolean(editId) && styles.inputDisabled, styles.monoText]}
                                 value={importRef}
                                 onChangeText={t => setImportRef(t.toUpperCase())}
                                 onBlur={() => handleLookupReference('import_ref', importRef)}
@@ -339,7 +372,7 @@ const InboundScreen = ({ navigation }) => {
                         <View style={styles.row}>
                             <TextInput
                                 ref={itemCodeRef}
-                                style={[styles.input, { flex: 1 }, editId && styles.inputDisabled, styles.monoText]}
+                                style={[styles.input, { flex: 1 }, Boolean(editId) && styles.inputDisabled, styles.monoText]}
                                 value={itemCode}
                                 onChangeText={t => setItemCode(t.toUpperCase())}
                                 placeholder=""
@@ -364,49 +397,51 @@ const InboundScreen = ({ navigation }) => {
 
                     {itemData && (
                         <View style={styles.itemDetailsCompact}>
-                            <Text style={styles.itemDescriptionSmall} numberOfLines={1}>{itemData.description}</Text>
-                            
+                            <Text selectable style={styles.itemDescriptionSmall} numberOfLines={1}>{itemData.description}</Text>
+
                             {/* Fila 1: Información Técnica */}
                             <View style={styles.rowTight}>
                                 <View style={styles.detailBoxSmall}><Text style={styles.detailLabelTiny}>ABC</Text><Text style={styles.detailValueSmall}>{itemData.itemType || '-'}</Text></View>
-                                <View style={styles.detailBoxSmall}><Text style={styles.detailLabelTiny}>UBICACIÓN</Text><Text style={[styles.detailValueSmall, styles.monoText]}>{itemData.binLocation || '-'}</Text></View>
+                                <View style={styles.detailBoxSmall}><Text style={styles.detailLabelTiny}>UBICACIÓN</Text><Text selectable style={[styles.detailValueSmall, styles.monoText]}>{itemData.binLocation || '-'}</Text></View>
                             </View>
 
                             {/* Fila 2: Alertas y Sugerencias (Solo si existen) */}
-                            {(itemData.xdockTotal > 0 || itemData.suggestedBin) && (
+                            {((itemData.xdockTotal ?? 0) > 0 || Boolean(itemData.suggestedBin)) && (
                                 <View style={[styles.rowTight, { marginTop: 6 }]}>
-                                    {itemData.xdockTotal > 0 && (
-                                        <View style={[styles.xdockBadge, itemData.xdockPending > 0 && styles.xdockBadgePending]}>
-                                            <Icon 
-                                                name={itemData.xdockPending > 0 ? "truck-fast" : "truck-check"} 
-                                                size={16} 
-                                                color={itemData.xdockPending > 0 ? "#b91c1c" : "#15803d"} 
+                                    {(itemData.xdockTotal ?? 0) > 0 && (
+                                        <View style={[styles.xdockBadge, (itemData.xdockPending ?? 0) > 0 && styles.xdockBadgePending]}>
+                                            <Icon
+                                                name={(itemData.xdockPending ?? 0) > 0 ? 'truck-fast' : 'truck-check'}
+                                                size={16}
+                                                color={(itemData.xdockPending ?? 0) > 0 ? '#b91c1c' : '#15803d'}
                                             />
-                                            <Text style={[styles.xdockTextTiny, itemData.xdockPending > 0 && styles.xdockTextPendingTiny]}>
-                                                XDOCK: {itemData.xdockPending}/{itemData.xdockTotal}
+                                            <Text style={[styles.xdockTextTiny, (itemData.xdockPending ?? 0) > 0 && styles.xdockTextPendingTiny]}>
+                                                XDOCK: {itemData.xdockPending ?? 0}/{itemData.xdockTotal ?? 0}
                                             </Text>
                                         </View>
                                     )}
 
                                     {itemData.suggestedBin && (
-                                        <TouchableOpacity 
+                                        <TouchableOpacity
                                             style={[
                                                 styles.suggestionBadge,
-                                                itemData.is_ai_prediction && styles.suggestionBadgeAI
+                                                itemData.is_ai_prediction && styles.suggestionBadgeAI,
                                             ]}
                                             onPress={() => {
-                                                setRelocatedBin(itemData.suggestedBin);
-                                                Vibration.vibrate(50);
+                                                if (itemData.suggestedBin) {
+                                                    setRelocatedBin(itemData.suggestedBin);
+                                                    Vibration.vibrate(50);
+                                                }
                                             }}
                                         >
-                                            <Icon 
-                                                name={itemData.is_ai_prediction ? "robot" : "auto-fix"} 
-                                                size={16} 
-                                                color={itemData.is_ai_prediction ? "#1d4ed8" : "#15803d"} 
+                                            <Icon
+                                                name={itemData.is_ai_prediction ? 'robot' : 'auto-fix'}
+                                                size={16}
+                                                color={itemData.is_ai_prediction ? '#1d4ed8' : '#15803d'}
                                             />
                                             <Text style={[
                                                 styles.suggestionBadgeText,
-                                                itemData.is_ai_prediction && styles.suggestionBadgeTextAI
+                                                itemData.is_ai_prediction && styles.suggestionBadgeTextAI,
                                             ]}>
                                                 {itemData.is_ai_prediction ? 'IA' : 'SLOT'}: {itemData.suggestedBin}
                                             </Text>
@@ -436,10 +471,10 @@ const InboundScreen = ({ navigation }) => {
                     </View>
 
                     <View style={styles.divider} />
-                    
+
                     <TouchableOpacity style={styles.logsToggle} onPress={toggleLogs}>
                         <View style={styles.rowCentered}>
-                            <Icon name={logsExpanded ? "chevron-down" : "chevron-right"} size={24} color="#333" />
+                            <Icon name={logsExpanded ? 'chevron-down' : 'chevron-right'} size={24} color="#333" />
                             <Text style={styles.logsSectionTitle}>Últimos Registros {logs.length > 0 ? `(${logs.length})` : ''}</Text>
                         </View>
                         {logsExpanded && (
@@ -471,22 +506,22 @@ const InboundScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8f9fa' },
     flex: { flex: 1 },
-    header: { 
-        paddingHorizontal: 16, 
-        paddingVertical: 4, 
-        backgroundColor: '#fff', 
-        borderBottomWidth: 1, 
+    header: {
+        paddingHorizontal: 16,
+        paddingVertical: 4,
+        backgroundColor: '#fff',
+        borderBottomWidth: 1,
         borderBottomColor: '#eee',
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between'
+        justifyContent: 'space-between',
     },
     headerLeft: {
         flexDirection: 'row',
         alignItems: 'center',
     },
-    backButton: { 
-        paddingVertical: 8, 
+    backButton: {
+        paddingVertical: 8,
         paddingRight: 12,
     },
     backText: { color: fluent.colors.primary, fontSize: 14, fontWeight: '600' },
@@ -653,6 +688,7 @@ const styles = StyleSheet.create({
     logsSectionTitle: { fontSize: 15, fontWeight: '600', color: fluent.colors.neutralPrimary },
     logCard: { backgroundColor: fluent.colors.cardBg, borderRadius: fluent.radius.sm, padding: 12, marginHorizontal: 8, marginBottom: 8, borderWidth: 1, borderColor: fluent.colors.neutralLight, ...fluent.shadows.card },
     logHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 },
+    logInfo: { flex: 1, paddingRight: 8 },
     logItemCode: { fontSize: 13, fontWeight: '700', color: fluent.colors.primaryDarker, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
     logDescription: { fontSize: 11, color: fluent.colors.neutralSecondary },
     logActions: { flexDirection: 'row', gap: 10 },

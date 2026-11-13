@@ -82,6 +82,6 @@ export const fluent = {
         colorDark: '#8a8886',
         focus: '#0078d4',
     },
-};
+} as const;
 
 export default fluent;

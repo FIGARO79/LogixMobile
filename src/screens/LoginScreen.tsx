@@ -1,16 +1,44 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Vibration } from 'react-native';
-import { AuthContext } from '../context/AuthContext';
+import {
+    View,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    StyleSheet,
+    ActivityIndicator,
+    Vibration,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { AuthContext } from '../context/AuthContext';
 import fluent from '../theme/fluent';
 
-const LoginScreen = () => {
-    const { login, biometricLogin, isLoading, isBiometricAvailable, isBiometricEnabled, biometryType } = useContext(AuthContext);
+const LoginScreen: React.FC = () => {
+    const {
+        login,
+        biometricLogin,
+        isLoading,
+        isBiometricAvailable,
+        isBiometricEnabled,
+        biometryType,
+    } = useContext(AuthContext);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [error, setError] = useState('');
+
+    const handleBiometricLogin = async () => {
+        setError('');
+        try {
+            await biometricLogin();
+        } catch (e) {
+            setError(
+                e instanceof Error
+                    ? e.message
+                    : 'Error de autenticación biométrica'
+            );
+        }
+    };
 
     // Lanzar biometría automáticamente al abrir la pantalla si ya está habilitada
     useEffect(() => {
@@ -20,7 +48,7 @@ const LoginScreen = () => {
             }, 400); // Pequeño delay para que la pantalla termine de montar
             return () => clearTimeout(timer);
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isBiometricAvailable, isBiometricEnabled]);
 
     const handleLogin = async () => {
@@ -34,21 +62,17 @@ const LoginScreen = () => {
             await login(username, password);
         } catch (e) {
             Vibration.vibrate([0, 200, 100, 200]);
-            setError(e.message || 'Error al iniciar sesión. Verifica tus credenciales.');
+            setError(
+                (e instanceof Error && e.message) ||
+                    'Error al iniciar sesión. Verifica tus credenciales.'
+            );
         }
     };
 
-    const handleBiometricLogin = async () => {
-        setError('');
-        try {
-            await biometricLogin();
-        } catch (e) {
-            setError(e.message);
-        }
-    };
-
-    const biometricIcon = biometryType === 'FaceID' ? 'face-recognition' : 'fingerprint';
-    const biometricLabel = biometryType === 'FaceID' ? 'Face ID' : 'Huella digital';
+    const biometricIcon =
+        biometryType === 'FaceID' ? 'face-recognition' : 'fingerprint';
+    const biometricLabel =
+        biometryType === 'FaceID' ? 'Face ID' : 'Huella digital';
 
     return (
         <SafeAreaView style={styles.container}>
@@ -63,12 +87,24 @@ const LoginScreen = () => {
 
                 {/* Indicador de biometría activa */}
                 {isBiometricAvailable && isBiometricEnabled && (
-                    <TouchableOpacity style={styles.biometricBanner} onPress={handleBiometricLogin} disabled={isLoading}>
-                        <Icon name={biometricIcon} size={22} color={fluent.colors.primary} />
+                    <TouchableOpacity
+                        style={styles.biometricBanner}
+                        onPress={handleBiometricLogin}
+                        disabled={isLoading}
+                    >
+                        <Icon
+                            name={biometricIcon}
+                            size={22}
+                            color={fluent.colors.primary}
+                        />
                         <Text style={styles.biometricBannerText}>
                             Toca para entrar con {biometricLabel}
                         </Text>
-                        <Icon name="chevron-right" size={20} color={fluent.colors.primary} />
+                        <Icon
+                            name="chevron-right"
+                            size={20}
+                            color={fluent.colors.primary}
+                        />
                     </TouchableOpacity>
                 )}
 
@@ -97,7 +133,9 @@ const LoginScreen = () => {
                         />
                         <TouchableOpacity
                             style={styles.eyeIcon}
-                            onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+                            onPress={() =>
+                                setIsPasswordVisible(!isPasswordVisible)
+                            }
                         >
                             <Icon
                                 name={isPasswordVisible ? 'eye-off' : 'eye'}
@@ -110,7 +148,11 @@ const LoginScreen = () => {
 
                 <View style={styles.actionsContainer}>
                     <TouchableOpacity
-                        style={[styles.button, isLoading && styles.buttonDisabled, { flex: 1 }]}
+                        style={[
+                            styles.button,
+                            styles.flexOne,
+                            isLoading && styles.buttonDisabled,
+                        ]}
                         onPress={handleLogin}
                         disabled={isLoading}
                     >
@@ -123,7 +165,11 @@ const LoginScreen = () => {
 
                     {isBiometricAvailable && (
                         <TouchableOpacity
-                            style={[styles.biometricButton, !isBiometricEnabled && styles.biometricButtonDisabled]}
+                            style={[
+                                styles.biometricButton,
+                                !isBiometricEnabled &&
+                                    styles.biometricButtonDisabled,
+                            ]}
                             onPress={handleBiometricLogin}
                             disabled={isLoading}
                         >
@@ -139,7 +185,8 @@ const LoginScreen = () => {
                 {/* Hint cuando biometría aún no está configurada */}
                 {isBiometricAvailable && !isBiometricEnabled && (
                     <Text style={styles.biometricHint}>
-                        Inicia sesión una vez para activar el acceso con {biometricLabel}
+                        Inicia sesión una vez para activar el acceso con{' '}
+                        {biometricLabel}
                     </Text>
                 )}
             </View>
@@ -153,6 +200,7 @@ const styles = StyleSheet.create({
         backgroundColor: fluent.colors.pageBg,
         justifyContent: 'center',
     },
+    flexOne: { flex: 1 },
     content: {
         padding: 24,
     },

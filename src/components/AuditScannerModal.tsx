@@ -10,7 +10,8 @@ import {
     FlatList,
     Dimensions,
     Platform,
-    TextInput
+    TextInput,
+    ListRenderItem,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -18,36 +19,71 @@ import {
     useCameraDevice,
     useCodeScanner,
     useCameraPermission,
-    useCameraFormat
+    useCameraFormat,
 } from 'react-native-vision-camera';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { parseBarcode } from '../utils/barcodeParser';
+import { parseBarcode, ParsedBarcode } from '../utils/barcodeParser';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, currentPackage }) => {
+export interface AuditOrderItem {
+    code: string;
+    description?: string;
+    qty_scan: number;
+    qty_req: number;
+    [key: string]: unknown;
+}
+
+interface ScannedHistoryItem {
+    id: string;
+    code: string;
+    description?: string;
+    timestamp: string;
+}
+
+export interface AuditScannerModalProps {
+    visible: boolean;
+    orderItems: AuditOrderItem[];
+    onScan: (code: string, parsed: ParsedBarcode) => void;
+    onManualQty: (code: string, qty: number) => void;
+    onClose: () => void;
+    currentPackage: string | number;
+}
+
+const AuditScannerModal: React.FC<AuditScannerModalProps> = ({
+    visible,
+    orderItems,
+    onScan,
+    onManualQty,
+    onClose,
+    currentPackage,
+}) => {
     const insets = useSafeAreaInsets();
     const { hasPermission, requestPermission } = useCameraPermission();
     const [isFlashOn, setIsFlashOn] = useState(false);
     const [isActive, setIsActive] = useState(false);
-    const [scannedHistory, setScannedHistory] = useState([]);
+    const [scannedHistory, setScannedHistory] = useState<ScannedHistoryItem[]>(
+        []
+    );
 
     // Estados para edición de cantidad
-    const [editingItem, setEditingItem] = useState(null);
+    const [editingItem, setEditingItem] = useState<ScannedHistoryItem | null>(
+        null
+    );
     const [manualQty, setManualQty] = useState('');
     const [showQtyInput, setShowQtyInput] = useState(false);
 
-    const cameraRef = useRef(null);
+    const cameraRef = useRef<Camera | null>(null);
     const lastScanTime = useRef(0);
 
     const device = useCameraDevice('back');
     const format = useCameraFormat(device, [
         { videoResolution: { width: 1280, height: 720 } },
-        { fps: 30 }
+        { fps: 30 },
     ]);
 
     useEffect(() => {
-        let timeout;
+        let timeout: ReturnType<typeof setTimeout> | undefined;
         if (visible) {
             if (!hasPermission) requestPermission();
             timeout = setTimeout(() => setIsActive(true), 500);
@@ -56,11 +92,21 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
             setIsActive(false);
             setIsFlashOn(false);
         }
-        return () => clearTimeout(timeout);
+        return () => {
+            if (timeout) clearTimeout(timeout);
+        };
     }, [visible, hasPermission, requestPermission]);
 
     const codeScanner = useCodeScanner({
-        codeTypes: ['code-128', 'ean-13', 'qr', 'code-39', 'upc-a', 'data-matrix', 'pdf-417'],
+        codeTypes: [
+            'code-128',
+            'ean-13',
+            'qr',
+            'code-39',
+            'upc-a',
+            'data-matrix',
+            'pdf-417',
+        ],
         onCodeScanned: (codes) => {
             const now = Date.now();
             if (now - lastScanTime.current < 1500) return;
@@ -72,16 +118,18 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
 
                 Vibration.vibrate(100);
 
-                const item = orderItems.find(i => i.code === code || i.code === parsed.rawItemCode);
+                const item = orderItems.find(
+                    (i) => i.code === code || i.code === parsed.rawItemCode
+                );
 
                 if (item) {
-                    setScannedHistory(prev => {
-                        const filtered = prev.filter(h => h.code !== code);
-                        const newScan = {
+                    setScannedHistory((prev) => {
+                        const filtered = prev.filter((h) => h.code !== code);
+                        const newScan: ScannedHistoryItem = {
                             id: now.toString(),
                             code,
                             description: item.description,
-                            timestamp: new Date().toLocaleTimeString()
+                            timestamp: new Date().toLocaleTimeString(),
                         };
                         return [newScan, ...filtered];
                     });
@@ -92,15 +140,15 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
         },
     });
 
-    const handleOpenEdit = (item) => {
+    const handleOpenEdit = (item: ScannedHistoryItem) => {
         setEditingItem(item);
         setManualQty('');
         setShowQtyInput(true);
     };
 
     const handleConfirmQty = () => {
-        const qty = parseInt(manualQty);
-        if (!isNaN(qty) && qty >= 0) {
+        const qty = parseInt(manualQty, 10);
+        if (!isNaN(qty) && qty >= 0 && editingItem) {
             onManualQty(editingItem.code, qty);
             Vibration.vibrate(50);
         }
@@ -108,22 +156,26 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
         setEditingItem(null);
     };
 
-    const renderScannedItem = ({ item }) => {
+    const renderScannedItem: ListRenderItem<ScannedHistoryItem> = ({
+        item,
+    }) => {
         const totalQtyScan = orderItems
-            .filter(i => i.code === item.code)
+            .filter((i) => i.code === item.code)
             .reduce((sum, i) => sum + i.qty_scan, 0);
         const totalQtyReq = orderItems
-            .filter(i => i.code === item.code)
+            .filter((i) => i.code === item.code)
             .reduce((sum, i) => sum + i.qty_req, 0);
         const isComplete = totalQtyScan >= totalQtyReq && totalQtyReq > 0;
         const isOver = totalQtyScan > totalQtyReq;
 
         // Datos de líneas múltiples
-        const sameCodeLines = orderItems.filter(i => i.code === item.code);
+        const sameCodeLines = orderItems.filter((i) => i.code === item.code);
         const totalLines = sameCodeLines.length;
         const isMultiLine = totalLines > 1;
         // Calcular cuántas líneas están completas
-        const completedLines = sameCodeLines.filter(l => l.qty_scan >= l.qty_req && l.qty_req > 0).length;
+        const completedLines = sameCodeLines.filter(
+            (l) => l.qty_scan >= l.qty_req && l.qty_req > 0
+        ).length;
         const allLinesComplete = completedLines === totalLines;
 
         return (
@@ -136,35 +188,65 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                     <View style={styles.historyCodeRow}>
                         <Text style={styles.historyCode}>{item.code}</Text>
                         {isMultiLine && (
-                            <View style={[
-                                styles.lineChip,
-                                allLinesComplete ? styles.lineChipComplete : styles.lineChipPending
-                            ]}>
+                            <View
+                                style={[
+                                    styles.lineChip,
+                                    allLinesComplete
+                                        ? styles.lineChipComplete
+                                        : styles.lineChipPending,
+                                ]}
+                            >
                                 <Icon
-                                    name={allLinesComplete ? 'check-circle' : 'format-list-bulleted'}
+                                    name={
+                                        allLinesComplete
+                                            ? 'check-circle'
+                                            : 'format-list-bulleted'
+                                    }
                                     size={10}
-                                    color={allLinesComplete ? '#16a34a' : '#0854a0'}
+                                    color={
+                                        allLinesComplete ? '#16a34a' : '#0854a0'
+                                    }
                                 />
-                                <Text style={[
-                                    styles.lineChipText,
-                                    allLinesComplete ? styles.lineChipTextComplete : styles.lineChipTextPending
-                                ]}>
+                                <Text
+                                    style={[
+                                        styles.lineChipText,
+                                        allLinesComplete
+                                            ? styles.lineChipTextComplete
+                                            : styles.lineChipTextPending,
+                                    ]}
+                                >
                                     {completedLines}/{totalLines} L
                                 </Text>
                             </View>
                         )}
                     </View>
-                    <Text style={styles.historyDesc} numberOfLines={1}>{item.description}</Text>
+                    <Text style={styles.historyDesc} numberOfLines={1}>
+                        {item.description}
+                    </Text>
                 </View>
                 <View style={styles.historyRight}>
-                    <View style={[
-                        styles.qtyBadge,
-                        isOver ? styles.qtyBadgeOver : isComplete ? styles.qtyBadgeComplete : styles.qtyBadgePartial
-                    ]}>
-                        <Text style={[
-                            styles.qtyBadgeText,
-                            isOver ? styles.qtyBadgeTextOver : isComplete ? styles.qtyBadgeTextComplete : styles.qtyBadgeTextPartial
-                        ]}>{totalQtyScan}</Text>
+                    <View
+                        style={[
+                            styles.qtyBadge,
+                            isOver
+                                ? styles.qtyBadgeOver
+                                : isComplete
+                                  ? styles.qtyBadgeComplete
+                                  : styles.qtyBadgePartial,
+                        ]}
+                    >
+                        <Text
+                            style={[
+                                styles.qtyBadgeText,
+                                isOver
+                                    ? styles.qtyBadgeTextOver
+                                    : isComplete
+                                      ? styles.qtyBadgeTextComplete
+                                      : styles.qtyBadgeTextPartial,
+                            ]}
+                        >
+                            {totalQtyScan}
+                        </Text>
                     </View>
                     <View style={styles.editBadge}>
                         <Icon name="pencil" size={12} color="#0854a0" />
@@ -179,7 +261,12 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
     if (!visible) return null;
 
     return (
-        <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent={true}>
+        <Modal
+            visible={visible}
+            animationType="slide"
+            onRequestClose={onClose}
+            statusBarTranslucent={true}
+        >
             <View style={styles.container}>
                 {/* MITAD SUPERIOR: CAMARA */}
                 <View style={styles.cameraContainer}>
@@ -197,17 +284,29 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                     ) : (
                         <View style={styles.loadingCamera}>
                             <ActivityIndicator size="large" color="#fff" />
-                            <Text style={styles.loadingText}>Cargando cámara...</Text>
+                            <Text style={styles.loadingText}>
+                                Cargando cámara...
+                            </Text>
                         </View>
                     )}
 
-                    <View style={[styles.cameraOverlay, { paddingTop: Math.max(20, insets.top) }]}>
-                        <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                    <View
+                        style={[
+                            styles.cameraOverlay,
+                            { paddingTop: Math.max(20, insets.top) },
+                        ]}
+                    >
+                        <TouchableOpacity
+                            onPress={onClose}
+                            style={styles.closeBtn}
+                        >
                             <Icon name="close" size={28} color="#fff" />
                         </TouchableOpacity>
 
                         <View style={styles.packageBadge}>
-                            <Text style={styles.packageBadgeText}>Bulto {currentPackage}</Text>
+                            <Text style={styles.packageBadgeText}>
+                                Bulto {currentPackage}
+                            </Text>
                         </View>
 
                         <TouchableOpacity
@@ -215,9 +314,9 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                             style={styles.flashBtn}
                         >
                             <Icon
-                                name={isFlashOn ? "flash" : "flash-off"}
+                                name={isFlashOn ? 'flash' : 'flash-off'}
                                 size={24}
-                                color={isFlashOn ? "#FFD700" : "#fff"}
+                                color={isFlashOn ? '#FFD700' : '#fff'}
                             />
                         </TouchableOpacity>
                     </View>
@@ -235,20 +334,30 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                     <View style={styles.listHeader}>
                         <Text style={styles.listTitle}>Ítems Escaneados</Text>
                         <Text style={styles.listCount}>
-                            {orderItems.reduce((sum, i) => sum + i.qty_scan, 0)} lecturas
+                            {orderItems.reduce((sum, i) => sum + i.qty_scan, 0)}{' '}
+                            lecturas
                         </Text>
                     </View>
 
                     <FlatList
                         data={scannedHistory}
                         renderItem={renderScannedItem}
-                        keyExtractor={item => item.id}
+                        keyExtractor={(item) => item.id}
                         contentContainerStyle={styles.listContent}
                         ListEmptyComponent={
                             <View style={styles.emptyContainer}>
-                                <Icon name="barcode-scan" size={48} color="#cbd5e1" />
-                                <Text style={styles.emptyText}>Escanea códigos para comenzar</Text>
-                                <Text style={styles.emptySubtext}>Toca un ítem de la lista para editar su cantidad</Text>
+                                <Icon
+                                    name="barcode-scan"
+                                    size={48}
+                                    color="#cbd5e1"
+                                />
+                                <Text style={styles.emptyText}>
+                                    Escanea códigos para comenzar
+                                </Text>
+                                <Text style={styles.emptySubtext}>
+                                    Toca un ítem de la lista para editar su
+                                    cantidad
+                                </Text>
                             </View>
                         }
                     />
@@ -258,8 +367,12 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                 {showQtyInput && (
                     <View style={styles.qtyOverlay}>
                         <View style={styles.qtyDialog}>
-                            <Text style={styles.qtyTitle}>Ingresar Cantidad</Text>
-                            <Text style={styles.qtySubtitle}>{editingItem?.code}</Text>
+                            <Text style={styles.qtyTitle}>
+                                Ingresar Cantidad
+                            </Text>
+                            <Text style={styles.qtySubtitle}>
+                                {editingItem?.code}
+                            </Text>
                             <TextInput
                                 style={styles.qtyInput}
                                 value={manualQty}
@@ -276,13 +389,20 @@ const AuditScannerModal = ({ visible, orderItems, onScan, onManualQty, onClose, 
                                     style={[styles.qtyBtn, styles.qtyBtnCancel]}
                                     onPress={() => setShowQtyInput(false)}
                                 >
-                                    <Text style={styles.qtyBtnTextCancel}>Cancelar</Text>
+                                    <Text style={styles.qtyBtnTextCancel}>
+                                        Cancelar
+                                    </Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
-                                    style={[styles.qtyBtn, styles.qtyBtnConfirm]}
+                                    style={[
+                                        styles.qtyBtn,
+                                        styles.qtyBtnConfirm,
+                                    ]}
                                     onPress={handleConfirmQty}
                                 >
-                                    <Text style={styles.qtyBtnTextConfirm}>Confirmar</Text>
+                                    <Text style={styles.qtyBtnTextConfirm}>
+                                        Confirmar
+                                    </Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -298,7 +418,7 @@ const styles = StyleSheet.create({
     cameraContainer: {
         height: SCREEN_HEIGHT * 0.45,
         backgroundColor: '#000',
-        overflow: 'hidden'
+        overflow: 'hidden',
     },
     loadingCamera: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     loadingText: { color: '#fff', marginTop: 10 },
@@ -311,7 +431,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: 20,
-        zIndex: 10
+        zIndex: 10,
     },
     closeBtn: {
         width: 44,
@@ -319,7 +439,7 @@ const styles = StyleSheet.create({
         borderRadius: 22,
         backgroundColor: 'rgba(0,0,0,0.5)',
         justifyContent: 'center',
-        alignItems: 'center'
+        alignItems: 'center',
     },
     flashBtn: {
         width: 44,
@@ -327,7 +447,7 @@ const styles = StyleSheet.create({
         borderRadius: 22,
         backgroundColor: 'rgba(0,0,0,0.5)',
         justifyContent: 'center',
-        alignItems: 'center'
+        alignItems: 'center',
     },
     packageBadge: {
         backgroundColor: '#0854a0',
@@ -335,7 +455,7 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         borderRadius: 20,
         borderWidth: 1,
-        borderColor: '#fff'
+        borderColor: '#fff',
     },
     packageBadgeText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
     scannerGuide: {
@@ -348,18 +468,53 @@ const styles = StyleSheet.create({
         marginTop: -60,
         borderWidth: 0,
     },
-    guideCornerTL: { position: 'absolute', top: 0, left: 0, width: 20, height: 20, borderTopWidth: 3, borderLeftWidth: 3, borderColor: '#fff' },
-    guideCornerTR: { position: 'absolute', top: 0, right: 0, width: 20, height: 20, borderTopWidth: 3, borderRightWidth: 3, borderColor: '#fff' },
-    guideCornerBL: { position: 'absolute', bottom: 0, left: 0, width: 20, height: 20, borderBottomWidth: 3, borderLeftWidth: 3, borderColor: '#fff' },
-    guideCornerBR: { position: 'absolute', bottom: 0, right: 0, width: 20, height: 20, borderBottomWidth: 3, borderRightWidth: 3, borderColor: '#fff' },
-
+    guideCornerTL: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: 20,
+        height: 20,
+        borderTopWidth: 3,
+        borderLeftWidth: 3,
+        borderColor: '#fff',
+    },
+    guideCornerTR: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        width: 20,
+        height: 20,
+        borderTopWidth: 3,
+        borderRightWidth: 3,
+        borderColor: '#fff',
+    },
+    guideCornerBL: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        width: 20,
+        height: 20,
+        borderBottomWidth: 3,
+        borderLeftWidth: 3,
+        borderColor: '#fff',
+    },
+    guideCornerBR: {
+        position: 'absolute',
+        bottom: 0,
+        right: 0,
+        width: 20,
+        height: 20,
+        borderBottomWidth: 3,
+        borderRightWidth: 3,
+        borderColor: '#fff',
+    },
     listContainer: {
         flex: 1,
         backgroundColor: '#fff',
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
         marginTop: -20,
-        paddingTop: 10
+        paddingTop: 10,
     },
     listHeader: {
         flexDirection: 'row',
@@ -368,7 +523,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingVertical: 15,
         borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9'
+        borderBottomColor: '#f1f5f9',
     },
     listTitle: { fontSize: 16, fontWeight: 'bold', color: '#1e293b' },
     listCount: { fontSize: 14, color: '#64748b' },
@@ -381,7 +536,7 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         marginBottom: 8,
         borderWidth: 1,
-        borderColor: '#e2e8f0'
+        borderColor: '#e2e8f0',
     },
     historyInfo: { flex: 1 },
     historyCodeRow: {
@@ -389,7 +544,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 6,
     },
-    historyCode: { fontSize: 14, fontWeight: 'bold', color: '#1e293b', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    historyCode: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#1e293b',
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
     historyDesc: { fontSize: 11, color: '#64748b', marginTop: 2 },
     historyRight: { alignItems: 'flex-end', gap: 4 },
     historyTime: { fontSize: 10, color: '#94a3b8' },
@@ -424,9 +584,21 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 6,
     },
-    qtyBadgePartial: { backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1' },
-    qtyBadgeComplete: { backgroundColor: '#dcfce7', borderWidth: 1, borderColor: '#86efac' },
-    qtyBadgeOver: { backgroundColor: '#fef3c7', borderWidth: 1, borderColor: '#fcd34d' },
+    qtyBadgePartial: {
+        backgroundColor: '#f1f5f9',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+    },
+    qtyBadgeComplete: {
+        backgroundColor: '#dcfce7',
+        borderWidth: 1,
+        borderColor: '#86efac',
+    },
+    qtyBadgeOver: {
+        backgroundColor: '#fef3c7',
+        borderWidth: 1,
+        borderColor: '#fcd34d',
+    },
     qtyBadgeText: { fontSize: 14, fontWeight: 'bold' },
     qtyBadgeTextPartial: { color: '#475569' },
     qtyBadgeTextComplete: { color: '#16a34a' },
@@ -440,13 +612,27 @@ const styles = StyleSheet.create({
         borderRadius: 4,
         gap: 3,
         borderWidth: 1,
-        borderColor: '#cce4f6'
+        borderColor: '#cce4f6',
     },
     editText: { fontSize: 10, color: '#0854a0', fontWeight: 'bold' },
-    emptyContainer: { alignItems: 'center', justifyContent: 'center', padding: 40 },
-    emptyText: { marginTop: 10, color: '#94a3b8', fontSize: 14, textAlign: 'center', fontWeight: 'bold' },
-    emptySubtext: { marginTop: 5, color: '#94a3b8', fontSize: 12, textAlign: 'center' },
-
+    emptyContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 40,
+    },
+    emptyText: {
+        marginTop: 10,
+        color: '#94a3b8',
+        fontSize: 14,
+        textAlign: 'center',
+        fontWeight: 'bold',
+    },
+    emptySubtext: {
+        marginTop: 5,
+        color: '#94a3b8',
+        fontSize: 12,
+        textAlign: 'center',
+    },
     qtyOverlay: {
         position: 'absolute',
         top: 0,
@@ -456,7 +642,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(0,0,0,0.6)',
         justifyContent: 'center',
         alignItems: 'center',
-        zIndex: 100
+        zIndex: 100,
     },
     qtyDialog: {
         backgroundColor: '#fff',
@@ -464,7 +650,7 @@ const styles = StyleSheet.create({
         borderRadius: 15,
         padding: 20,
         alignItems: 'center',
-        elevation: 10
+        elevation: 10,
     },
     qtyTitle: { fontSize: 18, fontWeight: 'bold', color: '#1e293b' },
     qtySubtitle: { fontSize: 14, color: '#64748b', marginBottom: 15 },
@@ -477,14 +663,14 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         color: '#1e293b',
         fontWeight: 'bold',
-        marginBottom: 20
+        marginBottom: 20,
     },
     qtyButtons: { flexDirection: 'row', gap: 10 },
     qtyBtn: { flex: 1, padding: 12, borderRadius: 8, alignItems: 'center' },
     qtyBtnCancel: { backgroundColor: '#f1f5f9' },
     qtyBtnConfirm: { backgroundColor: '#0854a0' },
     qtyBtnTextCancel: { color: '#475569', fontWeight: 'bold' },
-    qtyBtnTextConfirm: { color: '#fff', fontWeight: 'bold' }
+    qtyBtnTextConfirm: { color: '#fff', fontWeight: 'bold' },
 });
 
 export default AuditScannerModal;

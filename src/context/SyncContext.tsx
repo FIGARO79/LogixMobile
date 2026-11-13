@@ -1,11 +1,30 @@
-import React, { createContext, useState, useEffect, useCallback } from 'react';
+import React, {
+    createContext,
+    useState,
+    useEffect,
+    useCallback,
+    ReactNode,
+} from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { getQueueSize, processQueue } from '../utils/syncManager';
 import eventEmitter, { EVENTS } from '../utils/events';
 
-export const SyncContext = createContext();
+export interface SyncContextValue {
+    pendingCount: number;
+    isSyncing: boolean;
+    isConnected: boolean;
+    refreshPendingCount: () => Promise<void>;
+}
 
-export const SyncProvider = ({ children }) => {
+export const SyncContext = createContext<SyncContextValue>(
+    {} as SyncContextValue
+);
+
+interface SyncProviderProps {
+    children: ReactNode;
+}
+
+export const SyncProvider: React.FC<SyncProviderProps> = ({ children }) => {
     const [pendingCount, setPendingCount] = useState(0);
     const [isSyncing] = useState(false);
     const [isConnected, setIsConnected] = useState(true);
@@ -23,9 +42,10 @@ export const SyncProvider = ({ children }) => {
         eventEmitter.on(EVENTS.SYNC_NEEDED, refreshPendingCount);
 
         // 3. Escuchar cambios de red
-        const unsubscribe = NetInfo.addEventListener(state => {
-            setIsConnected(state.isConnected);
-            if (state.isConnected) {
+        const unsubscribe = NetInfo.addEventListener((state) => {
+            const connected = Boolean(state.isConnected);
+            setIsConnected(connected);
+            if (connected) {
                 processQueue();
                 refreshPendingCount();
             }
@@ -43,12 +63,14 @@ export const SyncProvider = ({ children }) => {
     }, [refreshPendingCount]);
 
     return (
-        <SyncContext.Provider value={{
-            pendingCount,
-            isSyncing,
-            isConnected,
-            refreshPendingCount
-        }}>
+        <SyncContext.Provider
+            value={{
+                pendingCount,
+                isSyncing,
+                isConnected,
+                refreshPendingCount,
+            }}
+        >
             {children}
         </SyncContext.Provider>
     );

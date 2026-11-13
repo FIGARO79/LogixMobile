@@ -12,19 +12,76 @@ import {
     KeyboardAvoidingView,
     Platform,
     Vibration,
-    ScrollView
+    ScrollView,
+    ListRenderItem,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import client from '../api/client';
 import ScannerModal from '../components/ScannerModal';
-import AuditScannerModal from '../components/AuditScannerModal';
-import MeasurementScannerModal from '../components/MeasurementScannerModal';
+import AuditScannerModal, { type AuditOrderItem } from '../components/AuditScannerModal';
+import MeasurementScannerModal, { type MeasurementDimensions } from '../components/MeasurementScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import { parseBarcode } from '../utils/barcodeParser';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import fluent from '../theme/fluent';
+import type { RootStackParamList } from '../navigation/AppNavigator';
 
-const SORT_OPTIONS = [
+type Props = NativeStackScreenProps<RootStackParamList, 'Picking'>;
+
+type SortOptionId =
+    | 'date_desc'
+    | 'date_asc'
+    | 'customer_asc'
+    | 'customer_desc'
+    | 'order_asc'
+    | 'order_desc';
+
+interface SortOption {
+    id: SortOptionId;
+    label: string;
+    shortLabel: string;
+    icon: string;
+}
+
+interface RecentOrder {
+    order_number: string;
+    despatch_number?: string | null;
+    customer_name?: string | null;
+    print_date?: string | null;
+    total_lines?: number;
+    is_audited?: boolean;
+}
+
+interface OrderApiRow {
+    'Customer Name'?: string;
+    'Customer Code'?: string;
+    'Item Code': string;
+    'Item Description'?: string;
+    'Order Line': string | number;
+    Qty?: string | number;
+}
+
+interface PickingOrderItem extends AuditOrderItem {
+    code: string;
+    description: string;
+    order_line: string | number;
+    qty_req: number;
+    qty_scan: number;
+    difference: number;
+}
+
+interface PackageItemSummary {
+    code: string;
+    order_line: string;
+    qty: number;
+    description?: string;
+}
+
+type PackageAssignments = Record<string, Record<number, number>>;
+type PackageDimensionsMap = Record<number, MeasurementDimensions>;
+
+const SORT_OPTIONS: SortOption[] = [
     { id: 'date_desc', label: 'Fecha: Más recientes', shortLabel: 'Fecha Reciente', icon: 'calendar-arrow-down' },
     { id: 'date_asc', label: 'Fecha: Más antiguas', shortLabel: 'Fecha Antigua', icon: 'calendar-arrow-up' },
     { id: 'customer_asc', label: 'Cliente: A → Z', shortLabel: 'Cliente A-Z', icon: 'sort-alphabetical-ascending' },
@@ -33,25 +90,25 @@ const SORT_OPTIONS = [
     { id: 'order_desc', label: 'Nº Orden: Mayor a Menor', shortLabel: 'Orden Desc', icon: 'sort-numeric-descending' },
 ];
 
-const PickingScreen = ({ navigation }) => {
+const PickingScreen: React.FC<Props> = ({ navigation }) => {
     // Load Order State
     const [orderNumber, setOrderNumber] = useState('');
     const [despatchNumber, setDespatchNumber] = useState('');
     const [loadingOrder, setLoadingOrder] = useState(false);
-    const [recentOrders, setRecentOrders] = useState([]);
-    const [sortBy, setSortBy] = useState('date_desc');
+    const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
+    const [sortBy, setSortBy] = useState<SortOptionId>('date_desc');
     const [showSortModal, setShowSortModal] = useState(false);
 
     // Active Audit State
     const [auditActive, setAuditActive] = useState(false);
     const [customerCode, setCustomerCode] = useState('');
     const [customerName, setCustomerName] = useState('');
-    const [orderItems, setOrderItems] = useState([]);
+    const [orderItems, setOrderItems] = useState<PickingOrderItem[]>([]);
 
     // Package Management State
     const [currentPackage, setCurrentPackage] = useState(1);
-    const [packageAssignments, setPackageAssignments] = useState({}); // { "itemCode:orderLine": { packageNum: qty } }
-    const [packageDimensions, setPackageDimensions] = useState({}); // { packageNum: {length, width, height} }
+    const [packageAssignments, setPackageAssignments] = useState<PackageAssignments>({}); // { "itemCode:orderLine": { packageNum: qty } }
+    const [packageDimensions, setPackageDimensions] = useState<PackageDimensionsMap>({}); // { packageNum: {length, width, height} }
 
     // Scanning & Modals
     const [auditScannerOpen, setAuditScannerOpen] = useState(false);
@@ -61,24 +118,21 @@ const PickingScreen = ({ navigation }) => {
     const [showDiffModal, setShowDiffModal] = useState(false);
     const [showQtyModal, setShowQtyModal] = useState(false);
     const [showReviewModal, setShowReviewModal] = useState(false);
-    const [selectedItem, setSelectedItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState<PickingOrderItem | null>(null);
     const [tempQty, setTempQty] = useState('1');
     const [packagesCount, setPackagesCount] = useState('');
     const [manualCode, setManualCode] = useState('');
     const [saving, setSaving] = useState(false);
 
-    // Integración de escaneo por hardware (Zebra)
-    useDataWedge(handleScan);
-
     const loadRecentOrders = useCallback(async () => {
         try {
-            const res = await client.get('/api/picking/tracking');
+            const res = await client.get<RecentOrder[]>('/api/picking/tracking');
             const data = res.data || [];
-            const filtered = data.filter(o => 
-                o.order_number && 
-                o.order_number !== 'None' && 
-                o.order_number !== 'null' && 
-                String(o.order_number).trim() !== ''
+            const filtered = data.filter(o =>
+                o.order_number &&
+                o.order_number !== 'None' &&
+                o.order_number !== 'null' &&
+                String(o.order_number).trim() !== '',
             );
             setRecentOrders(filtered);
         } catch (e) {
@@ -140,20 +194,23 @@ const PickingScreen = ({ navigation }) => {
     const fetchOrderData = useCallback(async () => {
         setLoadingOrder(true);
         try {
-            const res = await client.get(`/api/picking/order/${orderNumber}/${despatchNumber}`);
+            const res = await client.get<OrderApiRow[]>(`/api/picking/order/${orderNumber}/${despatchNumber}`);
             const data = res.data;
 
             if (data && data.length > 0) {
                 setCustomerName(data[0]['Customer Name'] || '');
                 setCustomerCode(data[0]['Customer Code'] || '');
-                const items = data.map(row => ({
-                    code: row['Item Code'],
-                    description: row['Item Description'],
-                    order_line: row['Order Line'],
-                    qty_req: parseInt(row['Qty'] || 0, 10),
-                    qty_scan: 0,
-                    difference: -parseInt(row['Qty'] || 0, 10)
-                }));
+                const items: PickingOrderItem[] = data.map(row => {
+                    const qtyReq = parseInt(String(row.Qty || '0'), 10);
+                    return {
+                        code: row['Item Code'],
+                        description: row['Item Description'] || '',
+                        order_line: row['Order Line'],
+                        qty_req: qtyReq,
+                        qty_scan: 0,
+                        difference: -qtyReq,
+                    };
+                });
                 setOrderItems(items);
                 setPackageAssignments({});
                 setPackageDimensions({});
@@ -177,7 +234,7 @@ const PickingScreen = ({ navigation }) => {
         }
 
         const recentInfo = recentOrders.find(
-            o => o.order_number === orderNumber && o.despatch_number === despatchNumber
+            o => o.order_number === orderNumber && o.despatch_number === despatchNumber,
         );
 
         if (recentInfo?.is_audited) {
@@ -186,8 +243,8 @@ const PickingScreen = ({ navigation }) => {
                 'Este pedido ya ha sido auditado anteriormente. ¿Desea auditarlo de nuevo?',
                 [
                     { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Auditar de nuevo', onPress: () => fetchOrderData() }
-                ]
+                    { text: 'Auditar de nuevo', onPress: () => fetchOrderData() },
+                ],
             );
         } else {
             fetchOrderData();
@@ -225,57 +282,11 @@ const PickingScreen = ({ navigation }) => {
         }
     }, [auditActive, navigation, handleReset]);
 
-    const handleScan = (code) => {
-        if (!code || typeof code !== 'string') return;
-
-        const parsed = parseBarcode(code);
-        const cleanCode = (parsed?.itemCode || code).trim().toUpperCase();
-        if (!cleanCode) return;
-
-        const exists = orderItems.some(i => i.code === cleanCode);
-
-        if (exists) {
-            // Si el modal de escaneo continuo está abierto, sumamos +1 automáticamente para agilidad
-            if (auditScannerOpen) {
-                updateItemQuantity(cleanCode, 1);
-                Vibration.vibrate(50);
-            } else {
-                // Si es escaneo normal (desde el botón o DataWedge sin modal), preguntamos cantidad
-                setScannerOpen(false);
-                // Para el modal de cantidad mostramos solo la primera línea (referencia)
-                const firstLine = orderItems.find(i => i.code === cleanCode);
-                setSelectedItem(firstLine);
-                setTempQty('1');
-                setShowQtyModal(true);
-                Vibration.vibrate(50);
-            }
-        } else {
-            Vibration.vibrate([0, 200, 100, 200]);
-            Alert.alert(
-                '✗ Ítem Incorrecto',
-                `El ítem escaneado [${cleanCode}] NO pertenece al pedido actual [${orderNumber}].`
-            );
-        }
-    };
-
-    const handleManualQty = (code, totalQty) => {
-        const lines = orderItems.filter(i => i.code === code);
-        if (!lines.length) return;
-
-        // Calcular el total escaneado actual en todas las líneas del ítem
-        const currentTotalScanned = lines.reduce((sum, l) => sum + l.qty_scan, 0);
-        const diffToAdd = totalQty - currentTotalScanned;
-
-        if (diffToAdd !== 0) {
-            updateItemQuantity(code, diffToAdd);
-        }
-    };
-
-    const updateItemQuantity = (itemCode, qtyToAdd) => {
+    const updateItemQuantity = useCallback((itemCode: string, qtyToAdd: number) => {
         if (qtyToAdd === 0) return;
 
         let remaining = qtyToAdd;
-        const lineIndices = orderItems.reduce((acc, item, idx) => {
+        const lineIndices = orderItems.reduce<number[]>((acc, item, idx) => {
             if (item.code === itemCode) acc.push(idx);
             return acc;
         }, []);
@@ -283,7 +294,7 @@ const PickingScreen = ({ navigation }) => {
         if (lineIndices.length === 0) return;
 
         const updatedItems = orderItems.map(i => ({ ...i }));
-        const assignmentsToUpdate = [];
+        const assignmentsToUpdate: Array<{ key: string; qty: number }> = [];
 
         if (remaining > 0) {
             for (const idx of lineIndices) {
@@ -332,11 +343,15 @@ const PickingScreen = ({ navigation }) => {
         setOrderItems(updatedItems);
 
         setPackageAssignments(prev => {
-            const newAssignments = { ...prev };
+            const newAssignments: PackageAssignments = { ...prev };
             const pkgNum = currentPackage;
-            
+
             assignmentsToUpdate.forEach(({ key, qty }) => {
-                if (!newAssignments[key]) newAssignments[key] = {};
+                if (!newAssignments[key]) {
+                    newAssignments[key] = {};
+                } else {
+                    newAssignments[key] = { ...newAssignments[key] };
+                }
                 const currentVal = newAssignments[key][pkgNum] || 0;
                 newAssignments[key][pkgNum] = Math.max(0, currentVal + qty);
                 if (newAssignments[key][pkgNum] === 0) {
@@ -348,9 +363,59 @@ const PickingScreen = ({ navigation }) => {
             });
             return newAssignments;
         });
+    }, [orderItems, currentPackage]);
+
+    const handleScan = useCallback((code: string) => {
+        if (!code || typeof code !== 'string') return;
+
+        const parsed = parseBarcode(code);
+        const cleanCode = (parsed?.itemCode || code).trim().toUpperCase();
+        if (!cleanCode) return;
+
+        const exists = orderItems.some(i => i.code === cleanCode);
+
+        if (exists) {
+            // Si el modal de escaneo continuo está abierto, sumamos +1 automáticamente para agilidad
+            if (auditScannerOpen) {
+                updateItemQuantity(cleanCode, 1);
+                Vibration.vibrate(50);
+            } else {
+                // Si es escaneo normal (desde el botón o DataWedge sin modal), preguntamos cantidad
+                setScannerOpen(false);
+                // Para el modal de cantidad mostramos solo la primera línea (referencia)
+                const firstLine = orderItems.find(i => i.code === cleanCode) || null;
+                setSelectedItem(firstLine);
+                setTempQty('1');
+                setShowQtyModal(true);
+                Vibration.vibrate(50);
+            }
+        } else {
+            Vibration.vibrate([0, 200, 100, 200]);
+            Alert.alert(
+                '✗ Ítem Incorrecto',
+                `El ítem escaneado [${cleanCode}] NO pertenece al pedido actual [${orderNumber}].`,
+            );
+        }
+    }, [orderItems, auditScannerOpen, orderNumber, updateItemQuantity]);
+
+    // Integración de escaneo por hardware (Zebra)
+    useDataWedge(handleScan);
+
+    const handleManualQty = (code: string, totalQty: number) => {
+        const lines = orderItems.filter(i => i.code === code);
+        if (!lines.length) return;
+
+        // Calcular el total escaneado actual en todas las líneas del ítem
+        const currentTotalScanned = lines.reduce((sum, l) => sum + l.qty_scan, 0);
+        const diffToAdd = totalQty - currentTotalScanned;
+
+        if (diffToAdd !== 0) {
+            updateItemQuantity(code, diffToAdd);
+        }
     };
 
     const confirmQuantity = () => {
+        if (!selectedItem) return;
         const qtyToAdd = parseInt(tempQty, 10);
         if (isNaN(qtyToAdd) || qtyToAdd <= 0) {
             Alert.alert('Error', 'Ingrese una cantidad válida');
@@ -381,10 +446,10 @@ const PickingScreen = ({ navigation }) => {
         setManualCode('');
     };
 
-    const handleConfirmDimensions = (dims) => {
+    const handleConfirmDimensions = (dims: MeasurementDimensions) => {
         setPackageDimensions(prev => ({
             ...prev,
-            [currentPackage]: dims
+            [currentPackage]: dims,
         }));
         setMeasurementScannerOpen(false);
         Alert.alert('Éxito', `Dimensiones para Bulto ${currentPackage} guardadas.`);
@@ -422,14 +487,14 @@ const PickingScreen = ({ navigation }) => {
                     description: i.description,
                     order_line: i.order_line,
                     qty_req: i.qty_req,
-                    qty_scan: i.qty_scan
+                    qty_scan: i.qty_scan,
                 })),
-                packages: parseInt(packagesCount || 0, 10),
+                packages: parseInt(packagesCount || '0', 10),
                 packages_assignment: packageAssignments,
                 packages_dimensions: Object.entries(packageDimensions).map(([num, dims]) => ({
                     package_number: parseInt(num, 10),
-                    ...dims
-                }))
+                    ...dims,
+                })),
             };
 
             await client.post('/api/save_picking_audit', payload);
@@ -444,13 +509,13 @@ const PickingScreen = ({ navigation }) => {
         }
     };
 
-    const getItemStyle = (item) => {
+    const getItemStyle = (item: PickingOrderItem) => {
         if (item.qty_scan === item.qty_req && item.qty_scan > 0) return styles.itemComplete;
         if (item.qty_scan > item.qty_req) return styles.itemOver;
         return null;
     };
 
-    const getDiffStyle = (diff) => {
+    const getDiffStyle = (diff: number) => {
         if (diff === 0) return styles.diffOk;
         return styles.diffBad;
     };
@@ -460,35 +525,35 @@ const PickingScreen = ({ navigation }) => {
     const nextPackage = () => setCurrentPackage(prev => prev + 1);
     const prevPackage = () => setCurrentPackage(prev => Math.max(1, prev - 1));
 
-    const getItemsInCurrentPackage = () => {
-        const pkgKey = currentPackage.toString();
-        const list = [];
+    const getItemsInCurrentPackage = (): PackageItemSummary[] => {
+        const list: PackageItemSummary[] = [];
         Object.entries(packageAssignments).forEach(([compositeKey, pkgs]) => {
-            if (pkgs[pkgKey] > 0) {
+            const qty = pkgs[currentPackage] || 0;
+            if (qty > 0) {
                 const [code, orderLine] = compositeKey.split(':');
                 const item = orderItems.find(i => i.code === code && String(i.order_line) === orderLine);
-                list.push({ 
-                    code, 
-                    order_line: orderLine, 
-                    qty: pkgs[pkgKey], 
-                    description: item?.description 
+                list.push({
+                    code,
+                    order_line: orderLine,
+                    qty,
+                    description: item?.description,
                 });
             }
         });
         return list;
     };
 
-    const renderItem = ({ item }) => (
+    const renderItem: ListRenderItem<PickingOrderItem> = ({ item }) => (
         <View style={[styles.itemCard, getItemStyle(item)]}>
             <View style={styles.itemHeader}>
                 <View style={styles.itemInfo}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={styles.itemCode}>{item.code}</Text>
+                        <Text selectable style={styles.itemCode}>{item.code}</Text>
                         {item.order_line ? (
                             <Text style={styles.orderLineLabel}>Línea {item.order_line}</Text>
                         ) : null}
                     </View>
-                    <Text style={styles.itemDesc} numberOfLines={1}>{item.description}</Text>
+                    <Text selectable style={styles.itemDesc} numberOfLines={1}>{item.description}</Text>
                 </View>
                 <View style={[styles.diffBadge, getDiffStyle(item.difference)]}>
                     <Text style={styles.diffText}>
@@ -517,12 +582,12 @@ const PickingScreen = ({ navigation }) => {
         </View>
     );
 
-    const formatValue = (val, fallback = '') => {
+    const formatValue = (val: string | null | undefined, fallback = ''): string => {
         if (!val || val === 'None' || val === 'null') return fallback;
         return val;
     };
 
-    const renderRecentOrder = ({ item }) => (
+    const renderRecentOrder: ListRenderItem<RecentOrder> = ({ item }) => (
         <TouchableOpacity
             style={[styles.recentCard, item.is_audited && styles.recentCardAudited]}
             onPress={() => {
@@ -564,7 +629,7 @@ const PickingScreen = ({ navigation }) => {
                             style={[styles.pkgDisplay, pkgHasDims && styles.pkgDisplayWithDims]}
                             onPress={() => setShowReviewModal(true)}
                         >
-                            <Icon name={pkgHasDims ? "package-variant" : "package-variant-closed"} size={20} color={pkgHasDims ? fluent.colors.success : fluent.colors.primary} />
+                            <Icon name={pkgHasDims ? 'package-variant' : 'package-variant-closed'} size={20} color={pkgHasDims ? fluent.colors.success : fluent.colors.primary} />
                             <Text style={[styles.pkgDisplayText, pkgHasDims && styles.pkgDisplayTextWithDims]}>BULTO {currentPackage}</Text>
                             <View style={[styles.pkgItemCount, pkgHasDims && styles.pkgItemCountWithDims]}>
                                 <Text style={styles.pkgItemCountText}>{pkgItems.length} ítems</Text>
@@ -662,7 +727,7 @@ const PickingScreen = ({ navigation }) => {
                                 <Icon name="package-variant-closed" size={24} color="#1e293b" />
                                 <Text style={styles.modalTitle}>Contenido del Bulto {currentPackage}</Text>
                             </View>
-                            
+
                             {pkgHasDims && (
                                 <View style={styles.dimensionsReview}>
                                     <Text style={styles.dimTitle}>Dimensiones Capturadas:</Text>
@@ -681,8 +746,8 @@ const PickingScreen = ({ navigation }) => {
                                     pkgItems.map((it, idx) => (
                                         <View key={idx} style={styles.reviewItem}>
                                             <View style={{ flex: 1 }}>
-                                                <Text style={styles.reviewItemCode}>{it.code}</Text>
-                                                <Text style={styles.reviewItemDesc} numberOfLines={1}>{it.description}</Text>
+                                                <Text selectable style={styles.reviewItemCode}>{it.code}</Text>
+                                                <Text selectable style={styles.reviewItemDesc} numberOfLines={1}>{it.description}</Text>
                                             </View>
                                             <Text style={styles.reviewItemQty}>x{it.qty}</Text>
                                         </View>
@@ -714,8 +779,8 @@ const PickingScreen = ({ navigation }) => {
                                 <Text style={styles.modalTitle}>Ingresar Cantidad</Text>
                             </View>
                             <View style={styles.selectedItemBox}>
-                                <Text style={styles.selectedItemCode}>{selectedItem?.code}</Text>
-                                <Text style={styles.selectedItemDesc} numberOfLines={1}>{selectedItem?.description}</Text>
+                                <Text selectable style={styles.selectedItemCode}>{selectedItem?.code}</Text>
+                                <Text selectable style={styles.selectedItemDesc} numberOfLines={1}>{selectedItem?.description}</Text>
                             </View>
                             <TextInput
                                 style={styles.packagesInput}
@@ -932,7 +997,7 @@ const PickingScreen = ({ navigation }) => {
                                             key={opt.id}
                                             style={[
                                                 styles.sortOptionItem,
-                                                isSelected && styles.sortOptionItemSelected
+                                                isSelected && styles.sortOptionItemSelected,
                                             ]}
                                             onPress={() => {
                                                 setSortBy(opt.id);
@@ -949,7 +1014,7 @@ const PickingScreen = ({ navigation }) => {
                                                 <Text
                                                     style={[
                                                         styles.sortOptionLabel,
-                                                        isSelected && styles.sortOptionLabelSelected
+                                                        isSelected && styles.sortOptionLabelSelected,
                                                     ]}
                                                 >
                                                     {opt.label}

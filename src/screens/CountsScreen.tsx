@@ -1,34 +1,54 @@
 import React, { useState } from 'react';
-import {
-    View,
-    Text,
-    TouchableOpacity,
-    StyleSheet,
-} from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import CyclicCount from '../components/CyclicCount';
 import ManualCount from '../components/ManualCount';
 import fluent from '../theme/fluent';
+import type { RootStackParamList } from '../navigation/AppNavigator';
 
-const CountsScreen = ({ route }) => {
-    const [activeTab, setActiveTab] = useState(route?.params?.initialTab || 'cyclic');
+type Props = NativeStackScreenProps<RootStackParamList, 'Counts'>;
+
+const CountsScreen: React.FC<Props> = ({ route }) => {
+    const [activeTab, setActiveTab] = useState<'cyclic' | 'manual'>(
+        route?.params?.initialTab || 'cyclic'
+    );
 
     return (
-        <SafeAreaView style={styles.container} edges={['right', 'bottom', 'left']}>
+        <SafeAreaView
+            style={styles.container}
+            edges={['right', 'bottom', 'left']}
+        >
             <View style={styles.tabContainer}>
-                <TouchableOpacity 
-                    style={[styles.tab, activeTab === 'cyclic' && styles.activeTab]}
+                <TouchableOpacity
+                    style={[
+                        styles.tab,
+                        activeTab === 'cyclic' && styles.activeTab,
+                    ]}
                     onPress={() => setActiveTab('cyclic')}
                 >
-                    <Text style={[styles.tabText, activeTab === 'cyclic' && styles.activeTabText]}>
+                    <Text
+                        style={[
+                            styles.tabText,
+                            activeTab === 'cyclic' && styles.activeTabText,
+                        ]}
+                    >
                         CÍCLICO
                     </Text>
                 </TouchableOpacity>
-                <TouchableOpacity 
-                    style={[styles.tab, activeTab === 'manual' && styles.activeTab]}
+                <TouchableOpacity
+                    style={[
+                        styles.tab,
+                        activeTab === 'manual' && styles.activeTab,
+                    ]}
                     onPress={() => setActiveTab('manual')}
                 >
-                    <Text style={[styles.tabText, activeTab === 'manual' && styles.activeTabText]}>
+                    <Text
+                        style={[
+                            styles.tabText,
+                            activeTab === 'manual' && styles.activeTabText,
+                        ]}
+                    >
                         MANUAL
                     </Text>
                 </TouchableOpacity>
