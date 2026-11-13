@@ -6,6 +6,77 @@ import eventEmitter, { EVENTS } from '../utils/events';
 // Backend VPS Address
 const API_URL = 'https://logixapp.dev';
 
+const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
+let csrfToken = null;
+let csrfPromise = null;
+
+function extractCsrfTokenFromHeaders(headers) {
+    if (!headers) {
+        return null;
+    }
+    const rawSetCookie =
+        typeof headers.get === 'function'
+            ? headers.get('set-cookie')
+            : headers['set-cookie'];
+
+    if (!rawSetCookie) {
+        return null;
+    }
+
+    const cookies = Array.isArray(rawSetCookie) ? rawSetCookie : [rawSetCookie];
+    for (const cookieStr of cookies) {
+        if (typeof cookieStr !== 'string') {
+            continue;
+        }
+        const match = cookieStr.match(/(?:^|,\s*|;\s*)csrf_token=([^;]+)/);
+        if (match && match[1]) {
+            return match[1];
+        }
+    }
+    return null;
+}
+
+function updateCsrfTokenFromResponse(response) {
+    if (!response) {
+        return null;
+    }
+    const tokenFromBody = response.data && response.data.csrf_token;
+    const tokenFromHeader = extractCsrfTokenFromHeaders(response.headers);
+    const nextToken = tokenFromBody || tokenFromHeader;
+    if (nextToken) {
+        csrfToken = nextToken;
+    }
+    return nextToken;
+}
+
+async function ensureCsrfToken(forceRefresh = false) {
+    if (csrfToken && !forceRefresh) {
+        return csrfToken;
+    }
+    if (csrfPromise && !forceRefresh) {
+        return csrfPromise;
+    }
+
+    csrfPromise = axios
+        .get(`${API_URL}/api/csrf`, {
+            withCredentials: true,
+            timeout: 10000,
+            headers: {
+                Accept: 'application/json',
+            },
+        })
+        .then((res) => updateCsrfTokenFromResponse(res) || csrfToken)
+        .catch((err) => {
+            console.warn('[CSRF] No se pudo obtener el token CSRF:', err?.message || err);
+            return csrfToken;
+        })
+        .finally(() => {
+            csrfPromise = null;
+        });
+
+    return csrfPromise;
+}
+
 const client = axios.create({
     baseURL: API_URL,
     headers: {
@@ -33,8 +104,22 @@ axiosRetry(client, {
 
 // Request Interceptor
 client.interceptors.request.use(
-    (config) => {
-        console.log(`[API Request] ${config.method.toUpperCase()} ${config.url}`);
+    async (config) => {
+        const method = (config.method || 'get').toLowerCase();
+        console.log(`[API Request] ${method.toUpperCase()} ${config.url}`);
+
+        if (MUTATING_METHODS.has(method)) {
+            const token = csrfToken || (await ensureCsrfToken());
+            if (token) {
+                config.headers = config.headers || {};
+                if (typeof config.headers.set === 'function') {
+                    config.headers.set('X-CSRF-Token', token);
+                } else {
+                    config.headers['X-CSRF-Token'] = token;
+                }
+            }
+        }
+
         return config;
     },
     (error) => {
@@ -45,6 +130,7 @@ client.interceptors.request.use(
 // Response Interceptor
 client.interceptors.response.use(
     (response) => {
+        updateCsrfTokenFromResponse(response);
         return response;
     },
     async (error) => {
@@ -75,6 +161,33 @@ client.interceptors.response.use(
             }
             // ---------------------------------------------------
         } else {
+            updateCsrfTokenFromResponse(error.response);
+
+            const method = (config?.method || 'get').toLowerCase();
+            const isCsrfError =
+                error.response.status === 403 &&
+                MUTATING_METHODS.has(method) &&
+                config &&
+                !config._csrfRetried &&
+                JSON.stringify(error.response.data || '')
+                    .toLowerCase()
+                    .includes('csrf');
+
+            if (isCsrfError) {
+                config._csrfRetried = true;
+                csrfToken = null;
+                const freshToken = await ensureCsrfToken(true);
+                if (freshToken) {
+                    config.headers = config.headers || {};
+                    if (typeof config.headers.set === 'function') {
+                        config.headers.set('X-CSRF-Token', freshToken);
+                    } else {
+                        config.headers['X-CSRF-Token'] = freshToken;
+                    }
+                    return client(config);
+                }
+            }
+
             console.error(`[API Error] ${error.response.status}: ${JSON.stringify(error.response.data)}`);
         }
         return Promise.reject(error);
