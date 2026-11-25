@@ -17,6 +17,7 @@ let csrfPromise: Promise<string | null> | null = null;
 
 interface CsrfRequestConfig extends InternalAxiosRequestConfig {
     _csrfRetried?: boolean;
+    _skipOfflineQueue?: boolean;
 }
 
 type HeadersLike =
@@ -186,6 +187,7 @@ client.interceptors.response.use(
             const method = (config?.method || 'get').toLowerCase();
             const isSafeToQueue =
                 Boolean(config) &&
+                !config?._skipOfflineQueue &&
                 method !== 'get' &&
                 !url.includes('/api/login') &&
                 !url.includes('/api/logout');

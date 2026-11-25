@@ -1,4 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, {
+    useState,
+    useRef,
+    useEffect,
+    useCallback,
+    useContext,
+} from 'react';
 import {
     View,
     Text,
@@ -21,6 +27,13 @@ import client from '../api/client';
 import ScannerModal from './ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
 import { parseBarcode, ParsedBarcode } from '../utils/barcodeParser';
+import {
+    getW2WItemFromCache,
+    saveW2WItemToCache,
+    saveW2WItemsToCache,
+    syncW2WMasterCatalog,
+} from '../utils/w2wItemCache';
+import { SyncContext } from '../context/SyncContext';
 import fluent from '../theme/fluent';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 
@@ -54,6 +67,8 @@ export interface W2WCountProps {
 }
 
 const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
+    const { isConnected = true } = useContext(SyncContext);
+
     // Stage & Session Info
     const [stage, setStage] = useState(1); // 1: Conteo Gral, 2: Reconteo, 3: Conciliación
     const [activeSession, setActiveSession] = useState<W2WSession | null>(null);
@@ -94,6 +109,19 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
     const locationInputRef = useRef<TextInput | null>(null);
     const itemInputRef = useRef<TextInput | null>(null);
     const qtyInputRef = useRef<TextInput | null>(null);
+    const lastSearchedCodeRef = useRef<string>('');
+    const isSearchingItemRef = useRef<boolean>(false);
+    const loadedStageRef = useRef<number | null>(null);
+    const activeSessionIdRef = useRef<number | null>(null);
+    const isHandlingStageChangeRef = useRef<boolean>(false);
+
+    useEffect(() => {
+        activeSessionIdRef.current =
+            activeSessionId ||
+            activeSession?.id ||
+            activeSession?.session_id ||
+            null;
+    }, [activeSessionId, activeSession]);
 
     // Fetch Active Session for User
     const fetchActiveSession =
@@ -121,26 +149,82 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
             }
         }, []);
 
-    // Fetch Stage Info
-    const fetchSummary = useCallback(async () => {
-        setLoadingSummary(true);
-        try {
-            const res = await client.get<{ stage?: number | null }>(
-                '/api/admin/inventory/summary'
-            );
-            if (res.data) {
-                setStage(
-                    res.data.stage !== undefined && res.data.stage !== null
-                        ? Number(res.data.stage)
-                        : 0
+    // Close open session and return to Dashboard when server changes stage
+    const handleServerStageChange = useCallback(async () => {
+        if (isHandlingStageChangeRef.current) return;
+        isHandlingStageChangeRef.current = true;
+
+        const openSessionId = activeSessionIdRef.current;
+        if (openSessionId) {
+            try {
+                await client.post(`/api/sessions/${openSessionId}/close`);
+            } catch (e) {
+                console.warn(
+                    'No se pudo cerrar la sesión W2W al cambiar de fase:',
+                    e
                 );
             }
-        } catch (e) {
-            console.error('Error al obtener estado de inventario W2W:', e);
-        } finally {
-            setLoadingSummary(false);
+            activeSessionIdRef.current = null;
+            setActiveSession(null);
+            setActiveSessionId(null);
         }
-    }, []);
+
+        setRecountModalItem(null);
+        setScannerOpen(false);
+        setItemCode('');
+        lastSearchedCodeRef.current = '';
+        setDescription('');
+        setBinSys('');
+        setItemData(null);
+        setCountedQty('');
+
+        navigation?.navigate('Dashboard');
+        Alert.alert(
+            'Cambio de Fase',
+            openSessionId
+                ? `La fase de inventario cambió en el servidor. Se cerró la sesión #${openSessionId} y volverás al menú principal.`
+                : 'La fase de inventario cambió en el servidor. Volverás al menú principal.'
+        );
+    }, [navigation]);
+
+    // Fetch Stage Info
+    const fetchSummary = useCallback(
+        async (silent = false) => {
+            if (!silent) {
+                setLoadingSummary(true);
+            }
+            try {
+                const res = await client.get<{ stage?: number | null }>(
+                    '/api/admin/inventory/summary'
+                );
+                if (res.data) {
+                    const nextStage =
+                        res.data.stage !== undefined && res.data.stage !== null
+                            ? Number(res.data.stage)
+                            : 0;
+                    const prevStage = loadedStageRef.current;
+                    loadedStageRef.current = nextStage;
+                    setStage(nextStage);
+
+                    if (prevStage !== null && prevStage !== nextStage) {
+                        await handleServerStageChange();
+                    }
+                }
+            } catch (e) {
+                if (!silent) {
+                    console.error(
+                        'Error al obtener estado de inventario W2W:',
+                        e
+                    );
+                }
+            } finally {
+                if (!silent) {
+                    setLoadingSummary(false);
+                }
+            }
+        },
+        [handleServerStageChange]
+    );
 
     // Fetch Stage >= 2 Recount List (filtered by assigned aisles on backend, sorted by bin location)
     const fetchRecounts = useCallback(async () => {
@@ -169,6 +253,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                     );
                 });
                 setRecountItems(sorted);
+                saveW2WItemsToCache(res.data.items);
             } else {
                 setRecountItems([]);
             }
@@ -262,7 +347,25 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
     useEffect(() => {
         fetchSummary();
         fetchActiveSession();
-    }, [fetchSummary, fetchActiveSession]);
+        if (isConnected) {
+            syncW2WMasterCatalog();
+        }
+    }, [fetchSummary, fetchActiveSession, isConnected]);
+
+    useEffect(() => {
+        const intervalId = setInterval(() => {
+            fetchSummary(true);
+        }, 12000);
+
+        const unsubscribeFocus = navigation?.addListener('focus', () => {
+            fetchSummary(true);
+        });
+
+        return () => {
+            clearInterval(intervalId);
+            unsubscribeFocus?.();
+        };
+    }, [fetchSummary, navigation]);
 
     useEffect(() => {
         if (stage >= 2) {
@@ -270,43 +373,91 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
         }
     }, [stage, fetchRecounts]);
 
-    // Handle Item Search
+    // Apply found item to form state
+    const applyFoundItem = (data: W2WItemData) => {
+        setItemCode(data.item_code);
+        lastSearchedCodeRef.current = data.item_code.trim().toUpperCase();
+        setDescription(data.description || 'N/A');
+        setBinSys(data.bin_location || 'N/A');
+        setItemData(data);
+        Vibration.vibrate(70);
+    };
+
+    // Apply uncatalogued finding state when item is missing or offline without cache
+    const applyFindingItem = (
+        code: string,
+        title: string,
+        message: string
+    ) => {
+        Vibration.vibrate([0, 150, 100, 150]);
+        Alert.alert(title, message);
+        setItemData({
+            item_code: code,
+            description: 'HALLAZGO (SIN REGISTRO EN MAESTRO)',
+            bin_location: 'N/A',
+            system_qty: 0,
+            in_master: false,
+        });
+        setDescription('HALLAZGO (SIN REGISTRO EN MAESTRO)');
+        setBinSys('N/A');
+    };
+
+    // Handle Item Search (with local AsyncStorage cache fallback when offline)
     const handleSearchItem = async (codeToSearch?: string) => {
         const code = (codeToSearch || itemCode || '').trim().toUpperCase();
-        if (!code) return;
+        if (!code || isSearchingItemRef.current) return;
 
+        isSearchingItemRef.current = true;
+        lastSearchedCodeRef.current = code;
         setLoadingItem(true);
         let shouldFocusQty = false;
+
         try {
+            if (!isConnected) {
+                const cached = await getW2WItemFromCache(code);
+                if (cached) {
+                    applyFoundItem(cached);
+                } else {
+                    applyFindingItem(
+                        code,
+                        'Sin Conexión',
+                        'Ítem no encontrado en caché local. Admitido como hallazgo W2W.'
+                    );
+                }
+                shouldFocusQty = true;
+                return;
+            }
+
             const res = await client.get<W2WItemData>(
                 `/api/get_item_for_counting/${encodeURIComponent(code)}`
             );
             if (res.data) {
-                setItemCode(res.data.item_code);
-                setDescription(res.data.description || 'N/A');
-                setBinSys(res.data.bin_location || 'N/A');
-                setItemData(res.data);
-                Vibration.vibrate(70);
+                applyFoundItem(res.data);
+                saveW2WItemToCache(res.data, code);
                 shouldFocusQty = true;
             }
         } catch (e) {
+            const isNetworkError = isAxiosError(e) && !e.response;
+            if (isNetworkError) {
+                const cached = await getW2WItemFromCache(code);
+                if (cached) {
+                    applyFoundItem(cached);
+                    shouldFocusQty = true;
+                    return;
+                }
+            }
+
             console.error('Error buscando artículo:', e);
-            Vibration.vibrate([0, 150, 100, 150]);
-            Alert.alert(
-                'Aviso',
-                'Ítem no hallado en catálogo local. Admitido como hallazgo W2W.'
+            applyFindingItem(
+                code,
+                isNetworkError ? 'Sin Conexión' : 'Aviso',
+                isNetworkError
+                    ? 'Sin conexión con el servidor y el ítem no está en caché local. Admitido como hallazgo W2W.'
+                    : 'Ítem no hallado en catálogo local. Admitido como hallazgo W2W.'
             );
-            setItemData({
-                item_code: code,
-                description: 'HALLAZGO (SIN REGISTRO EN MAESTRO)',
-                bin_location: 'N/A',
-                system_qty: 0,
-                in_master: false,
-            });
-            setDescription('HALLAZGO (SIN REGISTRO EN MAESTRO)');
-            setBinSys('N/A');
             shouldFocusQty = true;
         } finally {
+            isSearchingItemRef.current = false;
             setLoadingItem(false);
             if (shouldFocusQty) {
                 setTimeout(() => {
@@ -519,6 +670,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
 
                 // Reset product & quantity while keeping BIN for fast consecutive scanning
                 setItemCode('');
+                lastSearchedCodeRef.current = '';
                 setDescription('');
                 setBinSys('');
                 setItemData(null);
@@ -529,12 +681,38 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                 if (stage >= 2) fetchRecounts();
             }
         } catch (e) {
+            if (isAxiosError(e) && !e.response) {
+                // El interceptor de client.ts ya encoló el POST offline
+                Vibration.vibrate([0, 80, 40, 80]);
+                setRecentCounts((prev) => [
+                    {
+                        id: Date.now(),
+                        item_code: codeClean,
+                        counted_location: locClean,
+                        counted_qty: qtyNum,
+                        description: description || 'N/A',
+                        time: new Date().toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                        }),
+                    },
+                    ...prev.slice(0, 9),
+                ]);
+                setItemCode('');
+                lastSearchedCodeRef.current = '';
+                setDescription('');
+                setBinSys('');
+                setItemData(null);
+                setCountedQty('');
+                setTimeout(() => itemInputRef.current?.focus(), 150);
+                return;
+            }
             console.error('Error guardando conteo W2W:', e);
             Vibration.vibrate([0, 200, 100, 200]);
             const msg = isAxiosError(e)
                 ? (e.response?.data as { detail?: string } | undefined)
-                      ?.detail || 'No se pudo registrar el conteo W2W.'
-                : 'No se pudo registrar el conteo W2W.';
+                      ?.detail || 'No se pudo registrar el conteo.'
+                : 'No se pudo registrar el conteo.';
             if (
                 msg.includes('sesión') ||
                 msg.includes('cerrada') ||
@@ -542,6 +720,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
             ) {
                 fetchActiveSession();
             }
+            fetchSummary(true);
             Alert.alert('Error al Guardar', msg);
         } finally {
             setIsSaving(false);
@@ -660,6 +839,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
             ) {
                 fetchActiveSession();
             }
+            fetchSummary(true);
             Alert.alert('Error al Guardar', msg);
         } finally {
             setIsSaving(false);
@@ -818,7 +998,73 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                 </View>
             </View>
 
-            {stage >= 2 ? (
+            {stage > 0 && !activeSession ? (
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <View style={styles.inactiveCard}>
+                        <View style={styles.inactiveIconCircle}>
+                            <Icon
+                                name="play-circle-outline"
+                                size={48}
+                                color={fluent.colors.primary}
+                            />
+                        </View>
+                        <Text style={styles.inactiveTitle}>
+                            Iniciar Sesión de Conteo
+                        </Text>
+                        <Text style={styles.inactiveDesc}>
+                            Para comenzar a registrar conteos en la{' '}
+                            {stageInfo.label}, debes iniciar una sesión de
+                            inventario.
+                        </Text>
+                        <View style={styles.inactiveActions}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.saveButton,
+                                    loadingSession && styles.saveButtonDisabled,
+                                ]}
+                                onPress={handleStartSession}
+                                disabled={loadingSession}
+                            >
+                                {loadingSession ? (
+                                    <ActivityIndicator
+                                        size="small"
+                                        color="#fff"
+                                    />
+                                ) : (
+                                    <>
+                                        <Icon
+                                            name="play"
+                                            size={20}
+                                            color="#fff"
+                                        />
+                                        <Text style={styles.saveButtonText}>
+                                            INICIAR SESIÓN
+                                        </Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                            {navigation && (
+                                <TouchableOpacity
+                                    style={styles.backBtn}
+                                    onPress={() => navigation.goBack()}
+                                >
+                                    <Icon
+                                        name="arrow-left"
+                                        size={18}
+                                        color="#64748b"
+                                    />
+                                    <Text style={styles.backBtnText}>
+                                        VOLVER AL DASHBOARD
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+                    </View>
+                </ScrollView>
+            ) : stage >= 2 ? (
                 <View style={styles.recountScreenCard}>
                     <View style={styles.recountScreenHeader}>
                         <View style={styles.flexOne}>
@@ -1053,7 +1299,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                         <View style={styles.inactiveActions}>
                             <TouchableOpacity
                                 style={styles.verifyBtn}
-                                onPress={fetchSummary}
+                                onPress={() => fetchSummary(false)}
                                 disabled={loadingSummary}
                             >
                                 {loadingSummary ? (
@@ -1142,9 +1388,13 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                                         ref={itemInputRef}
                                         style={styles.inputSku}
                                         value={itemCode}
-                                        onChangeText={(val) =>
-                                            setItemCode(val.toUpperCase())
-                                        }
+                                        onChangeText={(val) => {
+                                            const upper = val.toUpperCase();
+                                            setItemCode(upper);
+                                            if (!upper.trim()) {
+                                                lastSearchedCodeRef.current = '';
+                                            }
+                                        }}
                                         placeholder="Escanee o ingrese SKU"
                                         autoCapitalize="characters"
                                         onSubmitEditing={() =>
@@ -1239,6 +1489,19 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                                         keyboardType="number-pad"
                                         selectTextOnFocus={true}
                                         returnKeyType="done"
+                                        onFocus={() => {
+                                            const code = itemCode
+                                                .trim()
+                                                .toUpperCase();
+                                            if (
+                                                code &&
+                                                !isSearchingItemRef.current &&
+                                                code !==
+                                                    lastSearchedCodeRef.current
+                                            ) {
+                                                handleSearchItem(code);
+                                            }
+                                        }}
                                         onSubmitEditing={handleSaveCount}
                                     />
                                 </View>

@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import { isAxiosError } from 'axios';
+import { isAxiosError, AxiosRequestConfig } from 'axios';
 import client from '../api/client';
+import eventEmitter, { EVENTS } from './events';
 
 const QUEUE_KEY = 'offline_sync_queue';
+let isProcessingQueue = false;
 
 export interface QueuedRequest {
     id: string;
@@ -11,6 +13,10 @@ export interface QueuedRequest {
     method: string;
     data: unknown;
     timestamp: string;
+}
+
+interface SyncRequestConfig extends AxiosRequestConfig {
+    _skipOfflineQueue?: boolean;
 }
 
 /**
@@ -26,7 +32,7 @@ export const queueRequest = async (
         const queue: QueuedRequest[] = queueStr ? JSON.parse(queueStr) : [];
 
         const newRequest: QueuedRequest = {
-            id: Date.now().toString(),
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             url,
             method,
             data,
@@ -58,6 +64,9 @@ export const getQueueSize = async (): Promise<number> => {
  * Procesa todas las peticiones en la cola.
  */
 export const processQueue = async (): Promise<void> => {
+    if (isProcessingQueue) return;
+    isProcessingQueue = true;
+
     try {
         const state = await NetInfo.fetch();
         if (!state.isConnected) return;
@@ -70,20 +79,22 @@ export const processQueue = async (): Promise<void> => {
 
         console.log(`[Offline Sync] Sincronizando ${queue.length} peticiones...`);
 
-        const remainingQueue: QueuedRequest[] = [];
+        const completedOrDroppedIds = new Set<string>();
 
         for (const request of queue) {
             try {
-                await client({
+                const reqConfig: SyncRequestConfig = {
                     url: request.url,
                     method: request.method,
                     data: request.data,
-                    // Si el dato es un FormData (común en este proyecto), axios lo maneja.
+                    _skipOfflineQueue: true,
                     headers:
                         request.data instanceof FormData
                             ? { 'Content-Type': 'multipart/form-data' }
                             : {},
-                });
+                };
+                await client(reqConfig);
+                completedOrDroppedIds.add(request.id);
                 console.log(
                     `[Offline Sync] Éxito: ${request.method.toUpperCase()} ${request.url}`
                 );
@@ -99,7 +110,8 @@ export const processQueue = async (): Promise<void> => {
                     console.error(
                         `[Offline Sync] Error crítico (4xx) en ${request.url}. Descartando petición.`
                     );
-                    continue; // No la añadimos a remainingQueue
+                    completedOrDroppedIds.add(request.id);
+                    continue;
                 }
 
                 if (isAxiosError(error) && error.response && error.response.status >= 500) {
@@ -111,13 +123,23 @@ export const processQueue = async (): Promise<void> => {
                 console.error(
                     `[Offline Sync] Error temporal en ${request.url}, manteniendo en cola.`
                 );
-                remainingQueue.push(request);
             }
         }
 
+        // Releer la cola por si se encolaron nuevas peticiones durante el envío
+        const latestStr = await AsyncStorage.getItem(QUEUE_KEY);
+        const latestQueue: QueuedRequest[] = latestStr
+            ? JSON.parse(latestStr)
+            : [];
+        const remainingQueue = latestQueue.filter(
+            (item) => !completedOrDroppedIds.has(item.id)
+        );
         await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remainingQueue));
+        eventEmitter.emit(EVENTS.SYNC_NEEDED);
     } catch (e) {
         console.error('Error procesando la cola de sincronización:', e);
+    } finally {
+        isProcessingQueue = false;
     }
 };
 
