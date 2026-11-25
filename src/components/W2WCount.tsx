@@ -10,7 +10,9 @@ import {
     KeyboardAvoidingView,
     Platform,
     ScrollView,
+    FlatList,
     Vibration,
+    Modal,
 } from 'react-native';
 import { isAxiosError } from 'axios';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,7 +20,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import client from '../api/client';
 import ScannerModal from './ScannerModal';
 import useDataWedge from '../hooks/useDataWedge';
-import { ParsedBarcode } from '../utils/barcodeParser';
+import { parseBarcode, ParsedBarcode } from '../utils/barcodeParser';
 import fluent from '../theme/fluent';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 
@@ -34,6 +36,8 @@ interface W2WItemData {
     bin_location?: string;
     system_qty?: number;
     in_master?: boolean;
+    is_recounted?: boolean;
+    counted_qty_in_stage?: number;
 }
 
 interface RecentW2WCount {
@@ -68,10 +72,17 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
     const [isSaving, setIsSaving] = useState(false);
     const [recentCounts, setRecentCounts] = useState<RecentW2WCount[]>([]);
 
-    // Stage 2 Recounts List
+    // Stage >= 2 Recounts List
     const [recountItems, setRecountItems] = useState<W2WItemData[]>([]);
     const [loadingRecounts, setLoadingRecounts] = useState(false);
-    const [showRecountList, setShowRecountList] = useState(false);
+    const [recountFilterTab, setRecountFilterTab] = useState<'pending' | 'all'>(
+        'pending'
+    );
+    const [recountSearch, setRecountSearch] = useState('');
+    const [recountModalItem, setRecountModalItem] =
+        useState<W2WItemData | null>(null);
+    const [recountModalLoc, setRecountModalLoc] = useState('');
+    const [recountModalQty, setRecountModalQty] = useState('');
 
     // Hardware & Camera Scanner
     const [scannerOpen, setScannerOpen] = useState(false);
@@ -131,7 +142,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
         }
     }, []);
 
-    // Fetch Stage 2 Recount List
+    // Fetch Stage >= 2 Recount List (filtered by assigned aisles on backend, sorted by bin location)
     const fetchRecounts = useCallback(async () => {
         setLoadingRecounts(true);
         try {
@@ -139,7 +150,27 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                 '/api/recount_list/active'
             );
             if (res.data && res.data.items) {
-                setRecountItems(res.data.items);
+                const sorted = [...res.data.items].sort((a, b) => {
+                    const recA = Boolean(a.is_recounted);
+                    const recB = Boolean(b.is_recounted);
+                    if (recA !== recB) return recA ? 1 : -1;
+                    const locA = (a.bin_location || '').trim().toUpperCase();
+                    const locB = (b.bin_location || '').trim().toUpperCase();
+                    const emptyA = !locA || locA === 'N/A';
+                    const emptyB = !locB || locB === 'N/A';
+                    if (emptyA !== emptyB) return emptyA ? 1 : -1;
+                    const cmp = locA.localeCompare(locB, undefined, {
+                        numeric: true,
+                        sensitivity: 'base',
+                    });
+                    if (cmp !== 0) return cmp;
+                    return (a.item_code || '').localeCompare(
+                        b.item_code || ''
+                    );
+                });
+                setRecountItems(sorted);
+            } else {
+                setRecountItems([]);
             }
         } catch (e) {
             console.error('Error al cargar lista de reconteos:', e);
@@ -234,7 +265,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
     }, [fetchSummary, fetchActiveSession]);
 
     useEffect(() => {
-        if (stage === 2) {
+        if (stage >= 2) {
             fetchRecounts();
         }
     }, [stage, fetchRecounts]);
@@ -285,6 +316,80 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
         }
     };
 
+    // Handle Recount Search / Scan (Stage >= 2): auto-open modal on SKU or single-item BIN match
+    const handleRecountSearchSubmit = (rawInput?: string) => {
+        const raw = (rawInput ?? recountSearch).trim();
+        if (!raw) return;
+        const parsed = parseBarcode(raw);
+        const parsedSku = (parsed.itemCode || raw).trim().toUpperCase();
+        const parsedSkuNoZeros = parsedSku.replace(/^0+/, '');
+        const rawClean = raw.toUpperCase();
+
+        const matchesSku = (itemCodeVal?: string) => {
+            const code = (itemCodeVal || '').trim().toUpperCase();
+            if (!code) return false;
+            return (
+                code === parsedSku ||
+                (parsedSkuNoZeros.length > 0 &&
+                    code.replace(/^0+/, '') === parsedSkuNoZeros)
+            );
+        };
+
+        const skuMatch =
+            recountItems.find(
+                (it) => !it.is_recounted && matchesSku(it.item_code)
+            ) || recountItems.find((it) => matchesSku(it.item_code));
+
+        if (skuMatch) {
+            Vibration.vibrate(70);
+            setRecountSearch('');
+            openRecountModal(skuMatch);
+            return;
+        }
+
+        const binPendingMatches = recountItems.filter(
+            (it) =>
+                !it.is_recounted &&
+                (it.bin_location || '').trim().toUpperCase() === rawClean
+        );
+        if (binPendingMatches.length === 1) {
+            Vibration.vibrate(70);
+            setRecountSearch('');
+            openRecountModal(binPendingMatches[0]);
+            return;
+        }
+
+        const binAnyMatches =
+            binPendingMatches.length > 0
+                ? binPendingMatches
+                : recountItems.filter(
+                      (it) =>
+                          (it.bin_location || '').trim().toUpperCase() ===
+                          rawClean
+                  );
+        if (binAnyMatches.length > 0) {
+            Vibration.vibrate(70);
+            setRecountSearch(rawClean);
+            return;
+        }
+
+        // Si hay un único ítem pendiente que coincide parcialmente, abrir su modal
+        const partialPending = recountItems.filter(
+            (it) =>
+                !it.is_recounted &&
+                ((it.item_code || '').toUpperCase().includes(parsedSku) ||
+                    (it.bin_location || '').toUpperCase().includes(rawClean))
+        );
+        if (partialPending.length === 1) {
+            Vibration.vibrate(70);
+            setRecountSearch('');
+            openRecountModal(partialPending[0]);
+            return;
+        }
+
+        setRecountSearch(parsedSku);
+    };
+
     // Handle Hardware & Camera Scan Result
     const handleScanResult = (
         scannedCode: string,
@@ -292,6 +397,18 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
     ) => {
         setScannerOpen(false);
         if (!scannedCode) return;
+
+        if (stage >= 2) {
+            if (recountModalItem) {
+                setRecountModalLoc(scannedCode.trim().toUpperCase());
+                Vibration.vibrate(70);
+            } else {
+                handleRecountSearchSubmit(scannedCode);
+            }
+            setScanTarget(null);
+            return;
+        }
+
         const clean = scannedCode.trim().toUpperCase();
 
         if (scanTarget === 'location' || (!countedLocation && !scanTarget)) {
@@ -409,7 +526,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                 setTimeout(() => itemInputRef.current?.focus(), 150);
 
                 fetchSummary();
-                if (stage === 2) fetchRecounts();
+                if (stage >= 2) fetchRecounts();
             }
         } catch (e) {
             console.error('Error guardando conteo W2W:', e);
@@ -431,17 +548,132 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
         }
     };
 
-    // Select Recount Item (Stage 2)
-    const selectRecountItem = (item: W2WItemData) => {
-        if (item.bin_location && item.bin_location !== 'N/A') {
-            setCountedLocation(item.bin_location);
+    // Open Recount Capture Modal (Stage >= 2)
+    const openRecountModal = (item: W2WItemData) => {
+        setRecountModalItem(item);
+        setRecountModalLoc(
+            item.bin_location && item.bin_location !== 'N/A'
+                ? item.bin_location
+                : ''
+        );
+        setRecountModalQty('');
+    };
+
+    // Save Recount from Modal (Stage >= 2, supports offline queueing)
+    const handleSaveRecountModal = async () => {
+        if (!recountModalItem) return;
+        const locClean = recountModalLoc.trim().toUpperCase();
+        const qtyNum = parseInt(recountModalQty, 10);
+
+        if (!locClean) {
+            Alert.alert('Validación', 'Ingrese la ubicación física.');
+            return;
         }
-        setItemCode(item.item_code);
-        handleSearchItem(item.item_code);
-        setShowRecountList(false);
+        if (isNaN(qtyNum) || qtyNum < 0) {
+            Alert.alert(
+                'Validación',
+                'Ingrese una cantidad entera válida (>= 0).'
+            );
+            return;
+        }
+
+        // Verificar sesión activa antes de guardar
+        let currentSessionId = activeSessionId;
+        if (!currentSessionId) {
+            const active = await fetchActiveSession();
+            if (active && (active.id || active.session_id)) {
+                currentSessionId = active.id || active.session_id || null;
+            }
+        }
+
+        if (!currentSessionId) {
+            Alert.alert(
+                'Sin Sesión Activa',
+                'No tienes una sesión de inventario activa en el servidor. ¿Deseas iniciar una nueva sesión ahora?',
+                [
+                    { text: 'Cancelar', style: 'cancel' },
+                    {
+                        text: 'Iniciar Sesión',
+                        onPress: () => handleStartSession(),
+                    },
+                ]
+            );
+            return;
+        }
+
+        setIsSaving(true);
+        const codeClean = recountModalItem.item_code.trim().toUpperCase();
+        const payload = {
+            session_id: currentSessionId,
+            item_code: codeClean,
+            counted_qty: qtyNum,
+            counted_location: locClean,
+            description: recountModalItem.description || 'N/A',
+            bin_location_system: recountModalItem.bin_location || 'N/A',
+            timestamp: new Date().toISOString(),
+        };
+
+        try {
+            const res = await client.post('/api/w2w/save_count', payload);
+            if (res.status === 200 || res.status === 201) {
+                Vibration.vibrate([0, 100, 50, 100]);
+                setRecountItems((prev) =>
+                    prev.map((it) =>
+                        it.item_code === codeClean
+                            ? {
+                                  ...it,
+                                  is_recounted: true,
+                                  counted_qty_in_stage: qtyNum,
+                              }
+                            : it
+                    )
+                );
+                setRecountModalItem(null);
+                fetchSummary();
+                fetchRecounts();
+            }
+        } catch (e) {
+            if (isAxiosError(e) && !e.response) {
+                Vibration.vibrate([0, 80, 40, 80]);
+                setRecountItems((prev) =>
+                    prev.map((it) =>
+                        it.item_code === codeClean
+                            ? {
+                                  ...it,
+                                  is_recounted: true,
+                                  counted_qty_in_stage: qtyNum,
+                              }
+                            : it
+                    )
+                );
+                setRecountModalItem(null);
+                return;
+            }
+            const msg = isAxiosError(e)
+                ? (e.response?.data as { detail?: string } | undefined)
+                      ?.detail || 'No se pudo guardar el reconteo.'
+                : 'No se pudo guardar el reconteo.';
+            if (
+                msg.includes('sesión') ||
+                msg.includes('cerrada') ||
+                msg.includes('existe')
+            ) {
+                fetchActiveSession();
+            }
+            Alert.alert('Error al Guardar', msg);
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const getStageBadgeInfo = (stg: number) => {
+        if (stg >= 4) {
+            return {
+                label: `ETAPA ${stg}: RECONTEO`,
+                badgeStyle: styles.badgeStage2,
+                textStyle: styles.badgeTextStage2,
+            };
+        }
         switch (stg) {
             case 1:
                 return {
@@ -472,16 +704,29 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
     };
 
     const stageInfo = getStageBadgeInfo(stage);
+    const recountedTotalCount = recountItems.filter(
+        (it) => it.is_recounted
+    ).length;
+    const pendingTotalCount = recountItems.length - recountedTotalCount;
+    const recountSearchClean = recountSearch.trim().toUpperCase();
+    const filteredRecountItems = recountItems.filter((it) => {
+        if (recountFilterTab === 'pending' && it.is_recounted) return false;
+        if (!recountSearchClean) return true;
+        return (
+            (it.item_code || '').toUpperCase().includes(recountSearchClean) ||
+            (it.bin_location || '')
+                .toUpperCase()
+                .includes(recountSearchClean) ||
+            (it.description || '').toUpperCase().includes(recountSearchClean)
+        );
+    });
 
     return (
         <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.container}
         >
-            <ScrollView
-                contentContainerStyle={styles.scrollContent}
-                keyboardShouldPersistTaps="handled"
-            >
+            <View style={styles.headerWrapper}>
                 {/* Header Banner Active Stage */}
                 <View style={styles.stageHeader}>
                     <View style={styles.stageTitleRow}>
@@ -571,80 +816,222 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                             </View>
                         ))}
                 </View>
+            </View>
 
-                {/* Banner de alerta para Reconteos (Etapa 2) */}
-                {stage === 2 && (
-                    <TouchableOpacity
-                        style={styles.recountBanner}
-                        onPress={() => setShowRecountList(!showRecountList)}
-                    >
-                        <Icon
-                            name="clipboard-alert-outline"
-                            size={22}
-                            color="#b45309"
-                        />
-                        <View style={styles.recountBannerBody}>
-                            <Text style={styles.recountBannerTitle}>
-                                Reconteos Pendientes ({recountItems.length})
+            {stage >= 2 ? (
+                <View style={styles.recountScreenCard}>
+                    <View style={styles.recountScreenHeader}>
+                        <View style={styles.flexOne}>
+                            <Text style={styles.recountScreenTitle}>
+                                Lista de Ítems a Recontar — Fase 0{stage}
                             </Text>
-                            <Text style={styles.recountBannerSub}>
-                                Toca para ver la lista de SKUs a verificar en
-                                Etapa 2
+                            <Text style={styles.recountScreenSub}>
+                                {recountedTotalCount} de {recountItems.length}{' '}
+                                recontados ({pendingTotalCount} pendientes)
                             </Text>
                         </View>
-                        <Icon
-                            name={
-                                showRecountList ? 'chevron-up' : 'chevron-down'
-                            }
-                            size={24}
-                            color="#b45309"
-                        />
-                    </TouchableOpacity>
-                )}
-
-                {/* Lista Desplegable de Reconteos (Etapa 2) */}
-                {stage === 2 && showRecountList && (
-                    <View style={styles.recountListContainer}>
-                        {loadingRecounts ? (
-                            <ActivityIndicator
-                                size="small"
-                                color="#b45309"
-                                style={styles.recountLoader}
-                            />
-                        ) : recountItems.length === 0 ? (
-                            <Text style={styles.emptyRecountText}>
-                                No hay reconteos pendientes en su zona.
-                            </Text>
-                        ) : (
-                            recountItems.slice(0, 15).map((r, idx) => (
-                                <TouchableOpacity
-                                    key={idx}
-                                    style={styles.recountRow}
-                                    onPress={() => selectRecountItem(r)}
-                                >
-                                    <View style={styles.flexOne}>
-                                        <Text style={styles.recountSku}>
-                                            {r.item_code}
-                                        </Text>
-                                        <Text
-                                            style={styles.recountDesc}
-                                            numberOfLines={1}
-                                        >
-                                            {r.description}
-                                        </Text>
-                                    </View>
-                                    <View style={styles.recountBinBadge}>
-                                        <Text style={styles.recountBinText}>
-                                            {r.bin_location || 'N/A'}
-                                        </Text>
-                                    </View>
-                                </TouchableOpacity>
-                            ))
-                        )}
+                        <TouchableOpacity
+                            onPress={fetchRecounts}
+                            disabled={loadingRecounts}
+                            style={styles.recountRefreshBtn}
+                        >
+                            {loadingRecounts ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color={fluent.colors.primary}
+                                />
+                            ) : (
+                                <Icon
+                                    name="refresh"
+                                    size={18}
+                                    color={fluent.colors.primary}
+                                />
+                            )}
+                        </TouchableOpacity>
                     </View>
-                )}
 
-                {/* Si no hay etapa activa (stage === 0), mostramos la pantalla de bloqueo */}
+                    {/* Buscador SKU o Ubicación */}
+                    <View style={styles.recountSearchRow}>
+                        <View style={styles.recountSearchBox}>
+                            <Icon
+                                name="magnify"
+                                size={17}
+                                color={fluent.colors.neutralSecondary}
+                            />
+                            <TextInput
+                                style={styles.recountSearchInput}
+                                value={recountSearch}
+                                onChangeText={setRecountSearch}
+                                onSubmitEditing={(e) =>
+                                    handleRecountSearchSubmit(
+                                        e.nativeEvent.text
+                                    )
+                                }
+                                returnKeyType="search"
+                                placeholder="Escanear o buscar SKU / Ubicación..."
+                                placeholderTextColor={
+                                    fluent.colors.neutralTertiary
+                                }
+                                autoCapitalize="characters"
+                                autoCorrect={false}
+                            />
+                            {recountSearch.length > 0 && (
+                                <TouchableOpacity
+                                    onPress={() => setRecountSearch('')}
+                                >
+                                    <Icon
+                                        name="close-circle"
+                                        size={17}
+                                        color={fluent.colors.neutralTertiary}
+                                    />
+                                </TouchableOpacity>
+                            )}
+                        </View>
+                        <TouchableOpacity
+                            style={styles.recountScanBtn}
+                            onPress={() => {
+                                setScanTarget('item');
+                                setScannerOpen(true);
+                            }}
+                            activeOpacity={0.7}
+                        >
+                            <Icon
+                                name="barcode-scan"
+                                size={26}
+                                color={fluent.colors.primary}
+                            />
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* Tabs Pendientes / Todos */}
+                    <View style={styles.recountTabsRow}>
+                        <TouchableOpacity
+                            style={[
+                                styles.recountTabBtn,
+                                recountFilterTab === 'pending' &&
+                                    styles.recountTabBtnActive,
+                            ]}
+                            onPress={() => setRecountFilterTab('pending')}
+                        >
+                            <Text
+                                style={[
+                                    styles.recountTabText,
+                                    recountFilterTab === 'pending' &&
+                                        styles.recountTabTextActive,
+                                ]}
+                            >
+                                Pendientes ({pendingTotalCount})
+                            </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[
+                                styles.recountTabBtn,
+                                recountFilterTab === 'all' &&
+                                    styles.recountTabBtnActive,
+                            ]}
+                            onPress={() => setRecountFilterTab('all')}
+                        >
+                            <Text
+                                style={[
+                                    styles.recountTabText,
+                                    recountFilterTab === 'all' &&
+                                        styles.recountTabTextActive,
+                                ]}
+                            >
+                                Todos ({recountItems.length})
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    <FlatList
+                        data={filteredRecountItems}
+                        keyExtractor={(item, idx) =>
+                            `${item.item_code}_${idx}`
+                        }
+                        style={styles.recountFlatList}
+                        keyboardShouldPersistTaps="handled"
+                        initialNumToRender={20}
+                        maxToRenderPerBatch={20}
+                        windowSize={5}
+                        ListEmptyComponent={
+                            loadingRecounts ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color={fluent.colors.primary}
+                                    style={styles.recountLoader}
+                                />
+                            ) : (
+                                <Text style={styles.emptyRecountText}>
+                                    No hay ítems para mostrar en sus pasillos
+                                    asignados.
+                                </Text>
+                            )
+                        }
+                        renderItem={({ item }) => (
+                            <View style={styles.recountTableRow}>
+                                <View style={styles.flexOne}>
+                                    <View style={styles.recountTopLine}>
+                                        <Text
+                                            selectable
+                                            style={styles.recountSku}
+                                        >
+                                            {item.item_code}
+                                        </Text>
+                                        <View style={styles.recountBinBadge}>
+                                            <Text
+                                                selectable
+                                                style={styles.recountBinText}
+                                            >
+                                                {item.bin_location || 'N/A'}
+                                            </Text>
+                                        </View>
+                                        <View
+                                            style={[
+                                                styles.recountStatusBadge,
+                                                item.is_recounted
+                                                    ? styles.recountStatusDone
+                                                    : styles.recountStatusPending,
+                                            ]}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.recountStatusText,
+                                                    item.is_recounted
+                                                        ? styles.recountStatusTextDone
+                                                        : styles.recountStatusTextPending,
+                                                ]}
+                                            >
+                                                {item.is_recounted
+                                                    ? 'RECONTADO'
+                                                    : 'PENDIENTE'}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <Text
+                                        style={styles.recountDesc}
+                                        numberOfLines={1}
+                                    >
+                                        {item.description || 'N/A'}
+                                    </Text>
+                                </View>
+                                <TouchableOpacity
+                                    style={styles.recountActionBtn}
+                                    onPress={() => openRecountModal(item)}
+                                >
+                                    <Text style={styles.recountActionBtnText}>
+                                        RECONTAR
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+                    />
+                </View>
+            ) : (
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    {/* Si no hay etapa activa (stage === 0), mostramos la pantalla de bloqueo */}
                 {stage === 0 ? (
                     <View style={styles.inactiveCard}>
                         <View style={styles.inactiveIconCircle}>
@@ -938,7 +1325,77 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                         )}
                     </>
                 )}
-            </ScrollView>
+                </ScrollView>
+            )}
+
+            {/* Modal de Captura de Reconteo (Etapa >= 2) */}
+            <Modal
+                visible={recountModalItem !== null}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setRecountModalItem(null)}
+            >
+                <View style={styles.modalBackdrop}>
+                    <View style={styles.modalCard}>
+                        <View style={styles.modalHeader}>
+                            <Text selectable style={styles.modalTitle}>
+                                Recontar — {recountModalItem?.item_code}
+                            </Text>
+                            <TouchableOpacity
+                                onPress={() => setRecountModalItem(null)}
+                            >
+                                <Icon
+                                    name="close"
+                                    size={20}
+                                    color={fluent.colors.neutralSecondary}
+                                />
+                            </TouchableOpacity>
+                        </View>
+                        <Text style={styles.recountModalDesc} numberOfLines={2}>
+                            {recountModalItem?.description || 'N/A'}
+                        </Text>
+                        <Text style={styles.label}>UBICACIÓN FÍSICA (BIN) *</Text>
+                        <TextInput
+                            style={styles.recountModalInput}
+                            value={recountModalLoc}
+                            onChangeText={(v) =>
+                                setRecountModalLoc(v.toUpperCase())
+                            }
+                            autoCapitalize="characters"
+                            placeholder="Ej. A01-01"
+                        />
+                        <Text style={styles.label}>CANTIDAD CONTADA *</Text>
+                        <TextInput
+                            style={styles.recountModalInput}
+                            value={recountModalQty}
+                            onChangeText={setRecountModalQty}
+                            keyboardType="numeric"
+                            placeholder="0"
+                            autoFocus
+                            onSubmitEditing={handleSaveRecountModal}
+                        />
+                        <TouchableOpacity
+                            style={[
+                                styles.saveButton,
+                                isSaving && styles.saveButtonDisabled,
+                            ]}
+                            onPress={handleSaveRecountModal}
+                            disabled={isSaving}
+                        >
+                            {isSaving ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color="#fff"
+                                />
+                            ) : (
+                                <Text style={styles.saveButtonText}>
+                                    GUARDAR RECONTEO
+                                </Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
 
             {/* Scanner Camera Modal */}
             <ScannerModal
@@ -1423,6 +1880,199 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: '600',
         color: fluent.colors.white,
+    },
+    headerWrapper: {
+        paddingHorizontal: 12,
+        paddingTop: 12,
+    },
+    recountScreenCard: {
+        flex: 1,
+        marginHorizontal: 12,
+        marginBottom: 12,
+        backgroundColor: fluent.colors.cardBg,
+        borderRadius: fluent.radius.sm,
+        borderWidth: 1,
+        borderColor: fluent.colors.neutralQuaternary,
+        padding: 12,
+        ...fluent.shadows.card,
+    },
+    recountScreenHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    recountScreenTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: fluent.colors.neutralPrimary,
+    },
+    recountScreenSub: {
+        fontSize: 11,
+        color: fluent.colors.neutralSecondary,
+        marginTop: 2,
+    },
+    recountRefreshBtn: {
+        padding: 6,
+    },
+    recountSearchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 8,
+    },
+    recountSearchBox: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: fluent.colors.white,
+        borderWidth: 1,
+        borderColor: fluent.colors.neutralQuaternary,
+        borderRadius: fluent.radius.xs,
+        paddingHorizontal: 10,
+        height: 42,
+        gap: 6,
+    },
+    recountScanBtn: {
+        width: 48,
+        height: 42,
+        borderRadius: fluent.radius.xs,
+        borderWidth: 1,
+        borderColor: fluent.colors.primaryLight,
+        backgroundColor: fluent.colors.primaryLighterAlt,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    recountSearchInput: {
+        flex: 1,
+        fontSize: 13,
+        color: fluent.colors.neutralPrimary,
+        paddingVertical: 0,
+    },
+    recountTabsRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginBottom: 10,
+    },
+    recountTabBtn: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: fluent.radius.xs,
+        borderWidth: 1,
+        borderColor: fluent.colors.neutralQuaternary,
+        backgroundColor: fluent.colors.white,
+    },
+    recountTabBtnActive: {
+        backgroundColor: fluent.colors.primary,
+        borderColor: fluent.colors.primary,
+    },
+    recountTabText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: fluent.colors.neutralPrimary,
+    },
+    recountTabTextActive: {
+        color: fluent.colors.white,
+    },
+    recountFlatList: {
+        flex: 1,
+    },
+    recountTableRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 9,
+        paddingHorizontal: 4,
+        borderBottomWidth: 1,
+        borderBottomColor: fluent.colors.neutralLighter,
+        gap: 8,
+    },
+    recountTopLine: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 2,
+    },
+    recountStatusBadge: {
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    recountStatusPending: {
+        backgroundColor: '#fef3c7',
+    },
+    recountStatusDone: {
+        backgroundColor: '#dcfce7',
+    },
+    recountStatusText: {
+        fontSize: 9,
+        fontWeight: '700',
+    },
+    recountStatusTextPending: {
+        color: '#92400e',
+    },
+    recountStatusTextDone: {
+        color: '#166534',
+    },
+    recountActionBtn: {
+        backgroundColor: fluent.colors.primary,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderRadius: fluent.radius.xs,
+    },
+    recountActionBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: fluent.colors.white,
+    },
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.45)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    modalCard: {
+        width: '100%',
+        maxWidth: 380,
+        maxHeight: '70%',
+        backgroundColor: fluent.colors.cardBg,
+        borderRadius: fluent.radius.sm,
+        borderWidth: 1,
+        borderColor: fluent.colors.neutralQuaternary,
+        padding: 16,
+        ...fluent.shadows.card,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingBottom: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: fluent.colors.neutralQuaternary,
+        marginBottom: 8,
+    },
+    modalTitle: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: fluent.colors.neutralPrimary,
+    },
+    recountModalDesc: {
+        fontSize: 12,
+        color: fluent.colors.neutralSecondary,
+        marginBottom: 12,
+    },
+    recountModalInput: {
+        borderWidth: 1,
+        borderColor: fluent.colors.neutralQuaternary,
+        borderRadius: fluent.radius.xs,
+        paddingHorizontal: 10,
+        height: 42,
+        fontSize: 14,
+        color: fluent.colors.neutralPrimary,
+        backgroundColor: fluent.colors.white,
+        marginBottom: 12,
     },
 });
 
