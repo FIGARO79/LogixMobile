@@ -1,0 +1,166 @@
+diff --git a/src/components/W2WCount.tsx b/src/components/W2WCount.tsx
+index eb914f4..8fdac62 100644
+--- a/src/components/W2WCount.tsx
++++ b/src/components/W2WCount.tsx
+@@ -50,6 +50,9 @@ interface W2WItemData {
+     item_code: string;
+     description?: string;
+     bin_location?: string;
++    system_location?: string;
++    prev_counted_location?: string;
++    location_mismatch?: boolean;
+     system_qty?: number;
+     in_master?: boolean;
+     is_recounted?: boolean;
+@@ -139,9 +142,9 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
+     // Stage >= 2 Recounts List
+     const [recountItems, setRecountItems] = useState<W2WItemData[]>([]);
+     const [loadingRecounts, setLoadingRecounts] = useState(false);
+-    const [recountFilterTab, setRecountFilterTab] = useState<'pending' | 'all'>(
+-        'pending'
+-    );
++    const [recountFilterTab, setRecountFilterTab] = useState<
++        'pending' | 'mismatch' | 'all'
++    >('pending');
+     const [recountSearch, setRecountSearch] = useState('');
+     const [recountModalItem, setRecountModalItem] =
+         useState<W2WItemData | null>(null);
+@@ -1333,15 +1336,30 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
+         (it) => it.is_recounted
+     ).length;
+     const pendingTotalCount = recountItems.length - recountedTotalCount;
++    const mismatchTotalCount = recountItems.filter(
++        (it) => !it.is_recounted && Boolean(it.location_mismatch)
++    ).length;
+     const recountSearchClean = recountSearch.trim().toUpperCase();
+     const filteredRecountItems = recountItems.filter((it) => {
+         if (recountFilterTab === 'pending' && it.is_recounted) return false;
++        if (
++            recountFilterTab === 'mismatch' &&
++            (it.is_recounted || !it.location_mismatch)
++        ) {
++            return false;
++        }
+         if (!recountSearchClean) return true;
+         return (
+             (it.item_code || '').toUpperCase().includes(recountSearchClean) ||
+             (it.bin_location || '')
+                 .toUpperCase()
+                 .includes(recountSearchClean) ||
++            (it.system_location || '')
++                .toUpperCase()
++                .includes(recountSearchClean) ||
++            (it.prev_counted_location || '')
++                .toUpperCase()
++                .includes(recountSearchClean) ||
+             (it.description || '').toUpperCase().includes(recountSearchClean)
+         );
+     });
+@@ -1594,7 +1612,7 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
+                         </TouchableOpacity>
+                     </View>
+ 
+-                    {/* Tabs Pendientes / Todos */}
++                    {/* Tabs Pendientes / Otra Ubic. / Todos */}
+                     <View style={styles.recountTabsRow}>
+                         <TouchableOpacity
+                             style={[
+@@ -1614,6 +1632,24 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
+                                 Pendientes ({pendingTotalCount})
+                             </Text>
+                         </TouchableOpacity>
++                        <TouchableOpacity
++                            style={[
++                                styles.recountTabBtn,
++                                recountFilterTab === 'mismatch' &&
++                                    styles.recountTabBtnMismatchActive,
++                            ]}
++                            onPress={() => setRecountFilterTab('mismatch')}
++                        >
++                            <Text
++                                style={[
++                                    styles.recountTabText,
++                                    recountFilterTab === 'mismatch' &&
++                                        styles.recountTabTextActive,
++                                ]}
++                            >
++                                Otra Ubic. ({mismatchTotalCount})
++                            </Text>
++                        </TouchableOpacity>
+                         <TouchableOpacity
+                             style={[
+                                 styles.recountTabBtn,
+@@ -1668,14 +1704,41 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
+                                         >
+                                             {item.item_code}
+                                         </Text>
+-                                        <View style={styles.recountBinBadge}>
++                                        <View style={styles.recountSysBadge}>
+                                             <Text
+                                                 selectable
+-                                                style={styles.recountBinText}
++                                                style={styles.recountSysText}
+                                             >
+-                                                {item.bin_location || 'N/A'}
++                                                SIS:{' '}
++                                                {item.system_location ||
++                                                    item.bin_location ||
++                                                    'N/A'}
+                                             </Text>
+                                         </View>
++                                        {item.location_mismatch &&
++                                        item.prev_counted_location ? (
++                                            <View
++                                                style={styles.recountBinBadge}
++                                            >
++                                                <Text
++                                                    selectable
++                                                    style={
++                                                        styles.recountBinText
++                                                    }
++                                                >
++                                                    ★ ANT:{' '}
++                                                    {item.prev_counted_location}
++                                                </Text>
++                                            </View>
++                                        ) : !item.prev_counted_location ? (
++                                            <Text
++                                                style={
++                                                    styles.recountNoCountText
++                                                }
++                                            >
++                                                Sin conteo
++                                            </Text>
++                                        ) : null}
+                                         <View
+                                             style={[
+                                                 styles.recountStatusBadge,
+@@ -2473,6 +2536,28 @@ const styles = StyleSheet.create({
+         fontWeight: '600',
+         color: fluent.colors.warningText,
+     },
++    recountSysBadge: {
++        backgroundColor: fluent.colors.neutralLighter,
++        borderWidth: 1,
++        borderColor: fluent.colors.neutralLight,
++        paddingHorizontal: 6,
++        paddingVertical: 3,
++        borderRadius: fluent.radius.xs,
++    },
++    recountSysText: {
++        fontSize: 11,
++        fontWeight: '600',
++        color: fluent.colors.neutralPrimary,
++    },
++    recountNoCountText: {
++        fontSize: 10,
++        fontStyle: 'italic',
++        color: fluent.colors.neutralSecondary,
++    },
++    recountTabBtnMismatchActive: {
++        backgroundColor: '#ca5010',
++        borderColor: '#ca5010',
++    },
+     card: {
+         backgroundColor: fluent.colors.cardBg,
+         borderRadius: fluent.radius.sm,
