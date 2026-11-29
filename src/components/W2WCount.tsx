@@ -54,6 +54,9 @@ interface W2WItemData {
     prev_counted_location?: string;
     location_mismatch?: boolean;
     system_qty?: number;
+    c1?: number | null;
+    c2?: number | null;
+    c3?: number | null;
     in_master?: boolean;
     is_recounted?: boolean;
     counted_qty_in_stage?: number;
@@ -92,6 +95,10 @@ interface DuplicateCountPrompt {
     previous_qty: number;
     description: string;
     bin_location_system: string;
+    existing_username?: string;
+    stage?: number;
+    source?: 'phase1' | 'recount';
+    attempted_qty?: number;
 }
 
 const W2W_STATE_CACHE_KEY = 'w2w_session_stage';
@@ -1052,6 +1059,26 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                 resetFormAfterSave();
                 return;
             }
+            if (isAxiosError(e) && e.response?.status === 409) {
+                const errData = (e.response.data || {}) as {
+                    existing_qty?: number;
+                    existing_username?: string;
+                    stage?: number;
+                };
+                Vibration.vibrate([0, 120, 60, 120]);
+                setDuplicatePrompt({
+                    item_code: codeClean,
+                    counted_location: locClean,
+                    previous_qty: Number(errData.existing_qty ?? 0),
+                    description: description || 'N/A',
+                    bin_location_system: binSys || 'N/A',
+                    existing_username: errData.existing_username,
+                    stage: errData.stage ?? stageRef.current,
+                    source: 'phase1',
+                    attempted_qty: qtyNum,
+                });
+                return;
+            }
             console.error('Error guardando conteo W2W:', e);
             Vibration.vibrate([0, 200, 100, 200]);
             const msg = isAxiosError(e)
@@ -1125,15 +1152,31 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
         };
 
         const finishCorrection = () => {
+            const isFromRecount = correctionModalData.source === 'recount';
+            if (isFromRecount) {
+                setRecountItems((prev) =>
+                    prev.map((it) =>
+                        it.item_code === item_code
+                            ? {
+                                  ...it,
+                                  is_recounted: true,
+                                  counted_qty_in_stage: newQty,
+                              }
+                            : it
+                    )
+                );
+            }
             setCorrectionModalData(null);
             setCorrectionQty('');
-            setItemCode('');
-            lastSearchedCodeRef.current = '';
-            setDescription('');
-            setBinSys('');
-            setItemData(null);
-            setCountedQty('');
-            setTimeout(() => itemInputRef.current?.focus(), 150);
+            if (!isFromRecount) {
+                setItemCode('');
+                lastSearchedCodeRef.current = '';
+                setDescription('');
+                setBinSys('');
+                setItemData(null);
+                setCountedQty('');
+                setTimeout(() => itemInputRef.current?.focus(), 150);
+            }
         };
 
         if (!isConnectedRef.current) {
@@ -1276,6 +1319,27 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                 setRecountModalItem(null);
                 return;
             }
+            if (isAxiosError(e) && e.response?.status === 409) {
+                const errData = (e.response.data || {}) as {
+                    existing_qty?: number;
+                    existing_username?: string;
+                    stage?: number;
+                };
+                Vibration.vibrate([0, 120, 60, 120]);
+                setRecountModalItem(null);
+                setDuplicatePrompt({
+                    item_code: codeClean,
+                    counted_location: locClean,
+                    previous_qty: Number(errData.existing_qty ?? 0),
+                    description: recountModalItem.description || 'N/A',
+                    bin_location_system: recountModalItem.bin_location || 'N/A',
+                    existing_username: errData.existing_username,
+                    stage: errData.stage ?? stageRef.current,
+                    source: 'recount',
+                    attempted_qty: qtyNum,
+                });
+                return;
+            }
             const msg = isAxiosError(e)
                 ? (e.response?.data as { detail?: string } | undefined)
                       ?.detail || 'No se pudo guardar el reconteo.'
@@ -1295,7 +1359,14 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
     };
 
     const getStageBadgeInfo = (stg: number) => {
-        if (stg >= 4) {
+        if (stg === 4) {
+            return {
+                label: 'ETAPA 4: VERIFICACIÓN FINAL',
+                badgeStyle: styles.badgeStage2,
+                textStyle: styles.badgeTextStage2,
+            };
+        }
+        if (stg > 4) {
             return {
                 label: `ETAPA ${stg}: RECONTEO`,
                 badgeStyle: styles.badgeStage2,
@@ -1767,6 +1838,32 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                                     >
                                         {item.description || 'N/A'}
                                     </Text>
+                                    {stage === 4 && (
+                                        <View style={styles.stage4HistoryRow}>
+                                            <Text
+                                                style={
+                                                    styles.stage4HistorySysText
+                                                }
+                                            >
+                                                S:{item.system_qty ?? 0}
+                                            </Text>
+                                            <Text
+                                                style={styles.stage4HistoryText}
+                                            >
+                                                E1:{item.c1 ?? '-'}
+                                            </Text>
+                                            <Text
+                                                style={styles.stage4HistoryText}
+                                            >
+                                                E2:{item.c2 ?? '-'}
+                                            </Text>
+                                            <Text
+                                                style={styles.stage4HistoryText}
+                                            >
+                                                E3:{item.c3 ?? '-'}
+                                            </Text>
+                                        </View>
+                                    )}
                                 </View>
                                 <TouchableOpacity
                                     style={styles.recountActionBtn}
@@ -2121,6 +2218,22 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                         <Text style={styles.recountModalDesc} numberOfLines={2}>
                             {recountModalItem?.description || 'N/A'}
                         </Text>
+                        {stage === 4 && recountModalItem && (
+                            <View style={styles.stage4ModalHistoryRow}>
+                                <Text style={styles.stage4HistorySysText}>
+                                    Sist: {recountModalItem.system_qty ?? 0}
+                                </Text>
+                                <Text style={styles.stage4HistoryText}>
+                                    E1: {recountModalItem.c1 ?? '-'}
+                                </Text>
+                                <Text style={styles.stage4HistoryText}>
+                                    E2: {recountModalItem.c2 ?? '-'}
+                                </Text>
+                                <Text style={styles.stage4HistoryText}>
+                                    E3: {recountModalItem.c3 ?? '-'}
+                                </Text>
+                            </View>
+                        )}
                         <Text style={styles.label}>UBICACIÓN FÍSICA (BIN) *</Text>
                         <TextInput
                             style={styles.recountModalInput}
@@ -2207,14 +2320,16 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                         </Text>
                         <View style={styles.dupPrevBox}>
                             <Text style={styles.dupPrevLabel}>
-                                Cantidad digitada anteriormente:
+                                {duplicatePrompt?.existing_username
+                                    ? `Registrado por ${duplicatePrompt.existing_username}:`
+                                    : 'Cantidad digitada anteriormente:'}
                             </Text>
                             <Text style={styles.dupPrevValue}>
                                 {duplicatePrompt?.previous_qty} uds
                             </Text>
                         </View>
                         <Text style={styles.dupQuestionText}>
-                            ¿Deseas corregir la cantidad digitada anteriormente?
+                            ¿Deseas corregir y reemplazar el conteo previo?
                         </Text>
                         <View style={styles.dupActionsRow}>
                             <TouchableOpacity
@@ -2231,7 +2346,12 @@ const W2WCount: React.FC<W2WCountProps> = ({ navigation }) => {
                                     if (!duplicatePrompt) return;
                                     const data = duplicatePrompt;
                                     setDuplicatePrompt(null);
-                                    setCorrectionQty(String(data.previous_qty));
+                                    setCorrectionQty(
+                                        String(
+                                            data.attempted_qty ??
+                                                data.previous_qty
+                                        )
+                                    );
                                     setCorrectionModalData(data);
                                 }}
                             >
@@ -3099,6 +3219,44 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         color: fluent.colors.white,
+    },
+    stage4HistoryRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 5,
+        backgroundColor: '#eff6fc',
+        borderWidth: 1,
+        borderColor: '#c7e0f4',
+        borderRadius: fluent.radius.xs,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        alignSelf: 'flex-start',
+    },
+    stage4ModalHistoryRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        marginBottom: 12,
+        backgroundColor: '#eff6fc',
+        borderWidth: 1,
+        borderColor: '#c7e0f4',
+        borderRadius: fluent.radius.xs,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+    },
+    stage4HistorySysText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: fluent.colors.neutralPrimary,
+    },
+    stage4HistoryText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: fluent.colors.neutralSecondary,
     },
 });
 

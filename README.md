@@ -1,38 +1,39 @@
 # LogixMobile
 
-Aplicación móvil para la gestión de inventario y logística, desarrollada con React Native.
+Aplicación móvil para la gestión de inventario y logística, desarrollada con **React Native 0.83** y **TypeScript**, con integración para escáneres **Zebra DataWedge** y cámara (**Vision Camera**).
 
 ## 📱 Módulos Implementados
 
-La aplicación cuenta con 4 módulos principales totalmente funcionales:
-
 ### 1. Stock (Consulta de Inventario)
-- Búsqueda de items por código o descripción.
+- Búsqueda de ítems por código o descripción.
 - Escaneo de códigos QR/Barras.
-- Visualización de detalles: Ubicación (Bin), Cantidad Física, Bins Adicionales, ABC.
+- Visualización de detalles: Ubicación (Bin), Cantidad Física, Bins Adicionales y clasificación ABC.
 
 ### 2. Conteos Cíclicos (Cycle Counts)
-- Planificación diaria de conteos.
-- Selección de fecha mediante calendario.
-- Lista de items programados.
-- Ingreso de cantidades físicas.
-- Guardado masivo de conteos.
+- Planificación diaria de conteos y selección de fecha mediante calendario.
+- Lista de ítems programados, ingreso de cantidades físicas y guardado masivo.
 - Indicadores visuales de estado (Pendiente, Contado, Guardado).
 
-### 3. Auditoría de Picking (Picking Audit)
-- Carga de pedidos por Número de Orden + Despatch.
-- Historial de pedidos recientes.
-- Auditoría activa: Escaneo de items contra requerimientos.
-- Feedback visual y vibración (Correcto/Incorrecto/Exceso).
-- Cálculo de diferencias.
+### 3. Inventario Wall-to-Wall (W2W)
+- Gestión completa por etapas sincronizada con el servidor:
+  - **Etapa 1 (Conteo General):** Conteo ciego con captura de ubicación (BIN), SKU/EAN, cantidad y registro de hallazgos.
+  - **Etapas 2 y 3 (Reconteos / Conciliación):** Lista de reconteo con búsqueda, ordenamiento, filtros (*Pendientes*, *Cambio de ubicación*, *Todos*) y badges de discrepancia de ubicación (`SIS` vs `★ ANT`).
+  - **Etapa 4 (Verificación Final):** Resolución asistida mostrando el historial completo (`S`, `E1`, `E2`, `E3`) en la lista y en el modal de captura.
+- **Control de duplicados (`HTTP 409`):** Detecta conteos previos del mismo `(SKU, BIN)` en la fase actual (propios o de otro auditor) y permite **Corregir y Reemplazar** (`overwrite: true`).
+- **Soporte Offline:** Caché local de catálogo maestro, persistencia de sesión y cola de sincronización automática al recuperar conectividad.
+- 📖 Guía de usuario: [docs/GUIA_FASES_W2W.md](docs/GUIA_FASES_W2W.md) | [docs/GUIA_FASES_W2W.pdf](docs/GUIA_FASES_W2W.pdf)
+
+### 4. Spot Check (Verificación Puntual)
+- Verificación rápida de existencias y ubicaciones puntuales en almacén.
+
+### 5. Auditoría de Picking (Picking Audit)
+- Carga de pedidos por Número de Orden + Despatch e historial de pedidos recientes.
+- Auditoría activa con escaneo de ítems contra requerimientos, feedback visual/vibración y cálculo de diferencias.
 - Cierre de auditoría con conteo de bultos.
 
-### 4. Inbound (Recepción) - ⚡ Optimizado
-- Registro de entrada de mercancía.
-- Búsqueda optimizada de items (Caché en memoria O(1)).
-- Carga diferida (Lazy loading) de registros log.
-- Paginación para alto rendimiento.
-- Edición y eliminación de registros.
+### 6. Inbound (Recepción) — ⚡ Optimizado
+- Registro de entrada de mercancía con búsqueda optimizada de ítems (caché en memoria).
+- Carga diferida (lazy loading), paginación, edición y eliminación de registros.
 
 ---
 
@@ -69,9 +70,16 @@ npm install
    ```bash
    npx react-native run-android --device <ID_DEL_DISPOSITIVO>
    ```
+   ```bash
    # o directamente con gradle
    cd android && ./gradlew installDebug
-1
+   ```
+
+### Verificación de Código
+```bash
+npx tsc --noEmit   # Verificación de tipos TypeScript
+npm run lint       # Linter (ESLint)
+```
 ---
 
 ## 🚀 Generar APK de Producción (Release)
